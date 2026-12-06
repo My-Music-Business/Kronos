@@ -12,6 +12,9 @@
 #include "AboutComponent.h"
 #include "BackupComponent.h"
 #include "RestoreComponent.h"
+#if KRONOS_BETA_DIAGNOSTICS
+ #include "Beta/KronosBetaSheet.h"
+#endif
 
 namespace
 {
@@ -48,7 +51,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     readout.setBounds(16, 56, 568, 188);
     sessions.setBounds(16, 256, 568, 178);
     menuDismiss.setBounds(content.getLocalBounds());
-    menu.setBounds(baseWidth - 16 - 176, 48, 176, 166);
+    menu.setBounds(baseWidth - 16 - 176, 48, 176, 166 + MenuPanel::extraHeight);
     sheetHost.setBounds(content.getLocalBounds());
 
     readout.dial.playButton.onActivated = [this]
@@ -70,6 +73,9 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     menu.backupItem.onActivated = [this] { openSheet(Sheet::backup); };
     menu.restoreItem.onActivated = [this] { openSheet(Sheet::restore); };
     menu.aboutItem.onActivated = [this] { openSheet(Sheet::about); };
+   #if KRONOS_BETA_DIAGNOSTICS
+    menu.reportItem.onActivated = [this] { openSheet(Sheet::report); };
+   #endif
     menu.onDismiss = [this]
     {
         setMenuOpen(false);
@@ -118,11 +124,13 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     setSize(baseWidth, baseHeight);
     lastTickTime = juce::Time::getMillisecondCounterHiRes();
     updateFrameRate();
+    KRONOS_BETA_NOTE(audioProcessor, juce::String("editor opened, ") + (audioProcessor.isDarkMode() ? "dark" : "light") + " theme");
 }
 
 KronosAudioProcessorEditor::~KronosAudioProcessorEditor()
 {
     stopTimer();
+    KRONOS_BETA_NOTE(audioProcessor, "editor closed at " + juce::String(getWidth()) + " x " + juce::String(getHeight()));
 
     // Remove parameter listeners
     audioProcessor.parameters->removeParameterListener("tracking", this);
@@ -259,6 +267,9 @@ juce::Button& KronosAudioProcessorEditor::getControl(Control control)
         case Control::backupItem:  return menu.backupItem;
         case Control::restoreItem: return menu.restoreItem;
         case Control::aboutItem:   return menu.aboutItem;
+       #if KRONOS_BETA_DIAGNOSTICS
+        case Control::reportItem:  return menu.reportItem;
+       #endif
     }
 
     return header.menuButton;
@@ -293,7 +304,12 @@ void KronosAudioProcessorEditor::openSheet(Sheet sheet, bool animate)
         case Sheet::backup:  sheetHost.open(std::make_unique<BackupComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::restore: sheetHost.open(std::make_unique<RestoreComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::about:   sheetHost.open(std::make_unique<AboutComponent>(), animate && motionEnabled); break;
+       #if KRONOS_BETA_DIAGNOSTICS
+        case Sheet::report:  sheetHost.open(std::make_unique<kronos::beta::ReportSheet>(audioProcessor.betaSession), animate && motionEnabled); break;
+       #endif
     }
+
+    KRONOS_BETA_NOTE(audioProcessor, juce::String("sheet opened: ") + (sheet == Sheet::backup ? "backup" : sheet == Sheet::restore ? "restore" : sheet == Sheet::about ? "about" : "report"));
 }
 
 void KronosAudioProcessorEditor::applyTheme(bool isDark)
@@ -318,9 +334,16 @@ void KronosAudioProcessorEditor::applyParameterChange(const juce::String& parame
     if (parameterID == "tracking")
         refreshNow();
     else if (parameterID == "darkMode")
+    {
         applyTheme(audioProcessor.isDarkMode());
+        KRONOS_BETA_NOTE(audioProcessor, juce::String("theme: ") + (audioProcessor.isDarkMode() ? "dark" : "light"));
+    }
     else if (parameterID == "dateSortMode")
+    {
         sessions.showSortMode(motionEnabled && isShowing());
+        KRONOS_BETA_NOTE(audioProcessor, juce::String("sessions sorted by ")
+                                             + (audioProcessor.getDateSortMode() == KronosAudioProcessor::DateSortMode::MostTime ? "longest day" : "most recent"));
+    }
     else if (parameterID == "trackingMode")
     {
         menu.setAutoMode(audioProcessor.getTrackingMode() == KronosAudioProcessor::TrackingMode::Auto);
@@ -342,3 +365,12 @@ void KronosAudioProcessorEditor::parameterChanged(const juce::String& parameterI
             safeThis->applyParameterChange(parameterID);
     });
 }
+
+#if KRONOS_BETA_DIAGNOSTICS
+ // Beta testers' builds only: the report sheet and its tests. Not project files, so a regular build
+ // compiles none of it.
+ #include "Beta/KronosBetaSheet.cpp"
+ #if JUCE_UNIT_TESTS
+  #include "Beta/KronosBetaTests.cpp"
+ #endif
+#endif

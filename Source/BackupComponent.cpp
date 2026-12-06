@@ -178,8 +178,11 @@ bool BackupComponent::saveBackup(const juce::File& backupFile)
         errorText.clear();
         savedFile = backupFile;
         setStage(Stage::saved);
+        KRONOS_BETA_NOTE(audioProcessor, "backup saved: " + juce::String(static_cast<juce::int64>(memoryBlock.getSize())) + " bytes");
         return true;
     }
+
+    KRONOS_BETA_NOTE(audioProcessor, juce::String("backup could not be saved: ") + (memoryBlock.getSize() == 0 ? "no state" : directoryReady ? "the file could not be written" : "the folder could not be made"));
 
     errorText = "The backup could not be saved. Check that this folder is writable: "
               + backupFile.getParentDirectory().getFullPathName();

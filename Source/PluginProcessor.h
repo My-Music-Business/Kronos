@@ -11,6 +11,7 @@
 #include <JuceHeader.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
+#include "Beta/KronosBetaNote.h"
 
 #define USE_DUMMY_DATES 0  // Set to 1 to use dummy dates, 0 for real dates
 
@@ -203,4 +204,11 @@ private:
     juce::Time getCurrentTime() const;
 
     void parameterChanged(const juce::String& parameterID, float newValue) override;
+
+#if KRONOS_BETA_DIAGNOSTICS
+public:
+    // Beta testers' builds only: this instance's voice in the log, and its report. Last, so it is
+    // the first thing to go and nothing it writes about has gone before it.
+    kronos::beta::Session betaSession { static_cast<int>(wrapperType) };
+#endif
 };

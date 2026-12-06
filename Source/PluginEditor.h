@@ -31,7 +31,11 @@ public:
     void visibilityChanged() override;
     void parentHierarchyChanged() override;
 
-    enum class Sheet { backup, restore, about };
+    enum class Sheet { backup, restore, about
+                      #if KRONOS_BETA_DIAGNOSTICS
+                       , report   // beta testers' builds only
+                      #endif
+                     };
 
     void openSheet(Sheet sheet, bool animate = true);
     void setMenuOpen(bool shouldBeOpen);
@@ -41,7 +45,11 @@ public:
     void setMotionEnabled(bool shouldAnimate) { motionEnabled = shouldAnimate; }
     KronosSheet* getOpenSheet() const { return sheetHost.getSheet(); }
 
-    enum class Control { play, theme, menu, sortRecent, sortLongest, modeManual, modeAuto, backupItem, restoreItem, aboutItem };
+    enum class Control { play, theme, menu, sortRecent, sortLongest, modeManual, modeAuto, backupItem, restoreItem, aboutItem
+                        #if KRONOS_BETA_DIAGNOSTICS
+                         , reportItem
+                        #endif
+                       };
     juce::Button& getControl(Control control);
     bool isShowingIdle() const { return header.isIdle(); }
 

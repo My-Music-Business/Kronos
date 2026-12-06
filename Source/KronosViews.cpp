@@ -760,6 +760,12 @@ MenuPanel::MenuPanel()
     addAndMakeVisible(backupItem);
     addAndMakeVisible(restoreItem);
     addAndMakeVisible(aboutItem);
+
+   #if KRONOS_BETA_DIAGNOSTICS
+    reportItem.setButtonText(juce::String(juce::CharPointer_UTF8("Report a bug or idea\xe2\x80\xa6")));
+    reportItem.setIcon(KronosArt::aboutIcon(), 14.0f, 14.0f, 1.2f);
+    addAndMakeVisible(reportItem);
+   #endif
 }
 
 void MenuPanel::setAutoMode(bool isAuto)
@@ -786,6 +792,9 @@ void MenuPanel::resized()
     restoreItem.setBounds(area.removeFromTop(34));
     area.removeFromTop(9);
     aboutItem.setBounds(area.removeFromTop(34));
+   #if KRONOS_BETA_DIAGNOSTICS
+    reportItem.setBounds(area.removeFromTop(34));
+   #endif
 }
 
 void MenuPanel::paint(juce::Graphics& g)

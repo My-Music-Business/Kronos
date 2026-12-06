@@ -367,6 +367,8 @@ void KronosAudioProcessor::changeProgramName (int index, const juce::String& new
 //==============================================================================
 void KronosAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    juce::ignoreUnused(sampleRate, samplesPerBlock);
+    KRONOS_BETA_NOTE(*this, "prepared: " + juce::String(sampleRate, 0) + " Hz, blocks of up to " + juce::String(samplesPerBlock));
     // Nothing to implement here since my plugin doesn't use any audio processing. 
     // It's just a timer and a bunch of UI elements.
     // Since JUCE wants to see this method, I'm just going to leave it empty.
@@ -505,12 +507,18 @@ void KronosAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 
 void KronosAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
-    applyState(data, sizeInBytes, false);
+    const auto loaded = applyState(data, sizeInBytes, false);
+    juce::ignoreUnused(loaded);
+    KRONOS_BETA_NOTE(*this, juce::String("session state ") + (loaded ? "loaded" : "refused") + ": " + juce::String(sizeInBytes) + " bytes, "
+                            + juce::String(getDaysLogged()) + " days logged");
 }
 
 bool KronosAudioProcessor::restoreStateFromData(const void* data, int sizeInBytes)
 {
-    return applyState(data, sizeInBytes, true);
+    const auto restored = applyState(data, sizeInBytes, true);
+    KRONOS_BETA_NOTE(*this, juce::String("backup ") + (restored ? "restored" : "refused") + ": " + juce::String(sizeInBytes) + " bytes, "
+                            + juce::String(getDaysLogged()) + " days logged");
+    return restored;
 }
 
 bool KronosAudioProcessor::applyState(const void* data, int sizeInBytes, bool requireTrackingData)
@@ -607,8 +615,15 @@ void KronosAudioProcessor::timerCallback()
 {
     const auto userIsActive = isUserActive();
 
-    const juce::ScopedLock lock(trackingLock);
-    synchroniseWithTrackingParameter(getCurrentTime(), userIsActive);
+    {
+        const juce::ScopedLock lock(trackingLock);
+        synchroniseWithTrackingParameter(getCurrentTime(), userIsActive);
+    }
+
+   #if KRONOS_BETA_DIAGNOSTICS
+    // Outside the lock: the log writes a file.
+    betaSession.poll(isTracking(), isCounting(), getTrackingMode() == TrackingMode::Auto);
+   #endif
 }
 
 bool KronosAudioProcessor::isUserActive() const
@@ -3300,4 +3315,8 @@ int KronosAudioProcessor::runEmbeddedTests()
 #endif
 }
 
-
+#if KRONOS_BETA_DIAGNOSTICS
+ // Beta testers' builds only: the log and the report's upload. Not a project file, so a regular
+ // build compiles none of it.
+ #include "Beta/KronosBeta.cpp"
+#endif

@@ -144,6 +144,12 @@ public:
     KronosButton backupItem { "Back up", KronosButton::Style::menuItem };
     KronosButton restoreItem { "Restore", KronosButton::Style::menuItem };
     KronosButton aboutItem { "About Kronos", KronosButton::Style::menuItem };
+   #if KRONOS_BETA_DIAGNOSTICS
+    KronosButton reportItem { "Report a bug or idea", KronosButton::Style::menuItem };   // beta testers' builds only
+    static constexpr int extraHeight = 34;
+   #else
+    static constexpr int extraHeight = 0;
+   #endif
     std::function<void()> onDismiss;
 };
 
