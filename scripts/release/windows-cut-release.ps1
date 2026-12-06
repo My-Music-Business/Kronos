@@ -110,8 +110,14 @@ if (-not $msbuild) {
     throw "msbuild not found on PATH. Run from Developer PowerShell for VS2022 or install Build Tools."
 }
 
-$vst3Proj = Join-Path $SolutionDir "Builds\VisualStudio2022\Kronos_VST3.vcxproj"
-$standaloneProj = Join-Path $SolutionDir "Builds\VisualStudio2022\Kronos_StandalonePlugin.vcxproj"
+$projectDir = Join-Path $SolutionDir "Builds\VisualStudio2022"
+$buildProperties = "/p:Configuration=$Configuration;Platform=$Platform;SolutionDir=$projectDir/"
+$projects = @(
+    "Kronos_SharedCode.vcxproj",
+    "Kronos_VST3ManifestHelper.vcxproj",
+    "Kronos_VST3.vcxproj",
+    "Kronos_StandalonePlugin.vcxproj"
+)
 
 try {
     # Avoid duplicate packaging when VS post-build hooks are enabled.
@@ -122,14 +128,11 @@ try {
 
     $env:KRONOS_WINDOWS_AUTO_RELEASE = "0"
 
-    & $msbuild.Source $vst3Proj "/m" "/p:Configuration=$Configuration;Platform=$Platform"
-    if ($LASTEXITCODE -ne 0) {
-        throw "VST3 build failed with exit code $LASTEXITCODE"
-    }
-
-    & $msbuild.Source $standaloneProj "/m" "/p:Configuration=$Configuration;Platform=$Platform"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Standalone build failed with exit code $LASTEXITCODE"
+    foreach ($project in $projects) {
+        & $msbuild.Source (Join-Path $projectDir $project) "/m" $buildProperties
+        if ($LASTEXITCODE -ne 0) {
+            throw "$project build failed with exit code $LASTEXITCODE"
+        }
     }
 }
 finally {
