@@ -75,3 +75,40 @@ its send belong to the plugin instance, so closing the window while approving lo
 `Source/Beta/KronosBetaTests.cpp` runs with the embedded suite in a build that has both
 `JUCE_UNIT_TESTS=1` and `KRONOS_BETA_DIAGNOSTICS=1`. It replaces the browser and the server with
 stand-ins, so nothing is opened and nothing is sent.
+
+## Pilot build and checks: December 6, 2026
+
+Pilot slug: `kronos-beta-feedback-pilot-1`. Kronos needs no licence for a report, only a verified Plugins
+account (plugins-web `docs/quiver-beta-feedback.md`, read at `6e377ab`). Source: this branch at `355d3fd`.
+Nothing was installed, signed, packaged, pushed or sent, and neither the real portal nor the real
+server was contacted: the web rollout and the one live inbox test are Codex's.
+
+Local artifacts (Release, universal, unsigned), under `Builds/MacOSX/` of this worktree
+(`/Users/jacobleone/workspace/kronos-beta-feedback`):
+
+| | VST3 | AU | Standalone |
+|---|---|---|---|
+| Beta, pilot slug | `build-beta/Release/Kronos.vst3` (binary SHA-256 `6786d009cc56174b...`) | `build-beta/Release/Kronos.component` (`12dabb323066a398...`) | `build-beta/Release/Kronos.app` |
+| Regular | `build-regular/Release/Kronos.vst3` (`a0f5d2b7412afc9e...`) | `build-regular/Release/Kronos.component` (`2059db82b33cdaf0...`) | `build-regular/Release/Kronos.app` |
+
+The beta ones were built with `KRONOS_BETA_DIAGNOSTICS=1 KRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1
+KRONOS_BETA_FEEDBACK_API_HOST=<the contract's current API host>`; the regular ones with none of them.
+They were built from a scratch copy of the Xcode project with every `Library/Audio/Plug-Ins` path
+repointed, and a hash and date listing of the installed `Kronos.vst3` and `Kronos.component` taken
+before and after is identical.
+
+Regular build exclusion: `scripts/check-no-beta-diagnostics.sh` reports `clean` for the three regular
+bundles (exit 0) and `BETA DIAGNOSTICS FOUND` for the beta VST3 (exit 1); `--expect-beta` passes on the
+three beta bundles (exit 0). `strings` of the regular VST3 and AU has 0 lines for the marker, the slug,
+the server, the portal, the routes, the log's name and the sheet's words; the beta binary holds the
+marker, the slug, the portal host and the server host.
+
+Mock result: the embedded suite plus the three beta test groups (`KronosBetaTests.cpp`) passed in a
+Debug Standalone built with `JUCE_UNIT_TESTS=1 KRONOS_BETA_DIAGNOSTICS=1` and run through
+`scripts/run_tests_macos.sh Debug --skip-build`, with `KRONOS_BETA_LOG_DIR` pointing at a scratch folder
+and the browser and the server replaced by stand-ins. Renders of the menu and the sheet (dark, light,
+empty, waiting, sent) were looked at.
+
+Not done: Windows (nothing compiled; the `CL` route and the `bcrypt` random source are untried), any
+real host, pluginval and auval on these artifacts, a launch of the pilot Release binaries, and the real
+browser opener and HTTP transport, which have only ever been replaced by stand-ins.
