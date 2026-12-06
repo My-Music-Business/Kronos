@@ -1,0 +1,83 @@
+name: Windows installer acceptance
+
+on:
+  push:
+    branches:
+      - codex/kronos-windows-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Build and test the x64 installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'juce-7.0.12-windows.zip'
+          $juceDir = Join-Path $env:RUNNER_TEMP 'juce-7.0.12'
+          $sha256 = '3c1edf483eebd013e017cc41d0b11f2f7db39b10f9a55fa6a164efd8aaf91f55'
+          Invoke-WebRequest 'https://github.com/juce-framework/JUCE/releases/download/7.0.12/juce-7.0.12-windows.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant() -cne $sha256) {
+            throw 'JUCE archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $juceDir
+          $juceRoot = Join-Path $juceDir 'JUCE'
+          $env:KRONOS_JUCE_MODULES = Join-Path $juceRoot 'modules'
+          $projucer = Join-Path $juceRoot 'Projucer.exe'
+          $projects = @(git ls-files 'Builds/VisualStudio2022/*.vcxproj')
+          if ($projects.Count -ne 4) { throw 'Expected four tracked Visual Studio projects' }
+          $projectFile = Join-Path $PWD 'Kronos.jucer'
+          [xml]$project = Get-Content -LiteralPath $projectFile -Raw
+          foreach ($module in $project.JUCERPROJECT.MODULES.MODULE) {
+            $module.SetAttribute('useGlobalPath', '0')
+          }
+          foreach ($path in $project.JUCERPROJECT.EXPORTFORMATS.VS2022.MODULEPATHS.MODULEPATH) {
+            $path.SetAttribute('path', $env:KRONOS_JUCE_MODULES)
+          }
+          $project.Save($projectFile)
+          & $projucer --resave $projectFile | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the Projucer build inputs' }
+          git restore -- Kronos.jucer $projects
+          if ($LASTEXITCODE -ne 0) { throw 'Could not restore the reviewed VS2022 projects' }
+          if (-not (Test-Path 'JuceLibraryCode/BinaryData.cpp' -PathType Leaf)) { throw 'Generated resources missing' }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $msbuild = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw 'Visual Studio 2022 MSBuild not found' }
+          $env:PATH = (Split-Path -Parent $msbuild) + ';' + $env:PATH
+          & ./scripts/release/windows-cut-release.ps1 -Version 2.0.0 -Platform x64 -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-installer')
+          if ($LASTEXITCODE -ne 0) { throw 'Kronos release build failed' }
+      - name: Verify clean install, packaged guide, and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'kronos-installer\Kronos-2.0.0-setup.exe'
+          $app = Join-Path $env:ProgramFiles 'Kronos'
+          $plugin = Join-Path $env:CommonProgramFiles 'VST3\Kronos.vst3'
+          if ((Test-Path $app) -or (Test-Path $plugin)) { throw 'Runner already has Kronos installed' }
+          $install = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed: $($install.ExitCode)" }
+          $uninstaller = Join-Path $app 'unins000.exe'
+          try {
+            foreach ($binary in @((Join-Path $app 'Kronos.exe'), (Join-Path $plugin 'Contents\x86_64-win\Kronos.vst3'))) {
+              if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Missing installed binary: $binary" }
+            }
+            $pdf = Join-Path $app 'User Guide\Kronos User Guide.pdf'
+            $expected = (Get-Content -LiteralPath 'output/pdf/Kronos User Guide.sha256' -Raw).Trim()
+            if ((Get-FileHash -LiteralPath $pdf).Hash.ToLowerInvariant() -cne $expected) { throw 'The installed guide does not match' }
+            Write-Host "Installed guide verified: $expected"
+          } finally {
+            $remove = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+            if ($remove.ExitCode -ne 0) { throw "Uninstall failed: $($remove.ExitCode)" }
+          }
+          if ((Test-Path (Join-Path $app 'Kronos.exe')) -or (Test-Path $plugin)) { throw 'Kronos binaries remain after uninstall' }

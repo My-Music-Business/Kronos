@@ -1,181 +1,81 @@
-## User Manual v2.0.0
+# Kronos User Guide
 
-<p align="center">
-  <img src="./manual_screenshots/Kronos%20Sketch%20Poster.png" alt="Kronos Cover" width="80%" height="80%">
-</p>
+A session clock for your DAW.
 
-## Overview
+Kronos records the time you spend in a project. Put it on a track, choose how the clock should run, and compare today with the rest of the project.
 
-Kronos is a time tracking plugin for your DAW. It tracks how long you work on sessions, stores historical totals, and keeps your session history available between launches.
+## Start tracking
 
-## New in 2.0.0
+1. Open a project and add Kronos as an audio effect on a track you’ll keep in the session. Use AU or VST3 on macOS, or VST3 on Windows.
+2. Open Kronos. If the status reads **PAUSED**, click the centre of the dial to start. **TRACKING** means the clock is counting.
+3. Work for a minute and watch **PROJECT TIME** and **TODAY** advance. Click the dial again to pause when you’re done, then save the project.
 
-- A redesigned interface, with the dial, session list and Backup, Restore and About sheets all rebuilt.
-- Fixes the 1.1.0 hang, where the host could freeze within a second of tracking starting.
-- Tracked time now matches real time over long sessions, including across daylight saving and time zone changes.
-- A gap of more than 5 minutes, such as your computer sleeping, no longer counts as work.
-- A new Auto mode only counts time while you are working in your DAW.
-- The window opens faster and uses much less memory.
+![Kronos dark interface with the clock running](./manual_screenshots/Kronos%20Tracking.png)
 
-## New in 1.1.0
+**A good starting setup.** Use one instance on a track you’ll keep, then save the project with Kronos on it. Start in Manual until you’ve seen what your host reports in Auto.
 
-- Improved time accounting around day rollover (including midnight, month, and year boundaries).
-- Safer session-state restore behavior for older or invalid saved state payloads.
-- Stronger same-day session deduplication when repeatedly starting and stopping tracking.
-- Release installers now bundle a rendered local user guide generated from this manual.
+## Choose Manual or Auto
 
-## Features
+Open the menu and choose **MANUAL** or **AUTO**. The choice is saved with your project. New projects use Manual.
 
-- Real-time session tracking
-- Manual and Auto tracking modes
-- Unlimited daily session history
-- Dark/Light theme support
-- Session sorting by date or duration
-- Persistent data storage
-- Data backup and restoration with a compare step before replacing
-- Today, this run, daily average and longest day stats
-- Resizable interface
+- **Manual** counts whenever tracking is on. Use it for uninterrupted studio blocks, MIDI practice with the transport stopped, or work split across several apps. Pause the dial when you take a break.
+- **Auto** counts while your host is playing or recording, or while the DAW is in front and there has been mouse or keyboard input within the past five minutes. **IDLE** means the clock is armed and waiting for activity. Click the dial to pause even in Auto.
 
-## Installation
+![Kronos menu and tracking mode](./manual_screenshots/Kronos%20Auto%20Menu.png)
 
-### Supported Formats
+**Try it.** Put Kronos in Auto, stop playback and leave the DAW. Check that the status changes to Idle. Return to the DAW and move the mouse. Check that tracking resumes.
 
-- VST3
-- AU (macOS only)
+**When to use Manual.** Playing only a MIDI controller with the transport stopped can look idle. A host that runs plugins in a separate process can also make foreground detection unreliable. Playback can still count in those hosts.
 
-### System Requirements
+## Read the clock
 
-- Windows 10 or later
-- macOS 10.13 or later
-- A DAW that supports VST3 or AU plugins
+![Project time readout and daily session list](./manual_screenshots/Kronos%20Tracking.png)
 
-### Automatic Installers
+- **Dial.** The outer arc marks progress through the current minute. The inner arc marks progress through the current hour. The centre starts or pauses tracking.
+- **Project time.** All time recorded in this project.
+- **This run.** Time counted since you last started tracking.
+- **Today.** Time recorded today. After midnight, new tracked time belongs to the new day.
+- **Daily avg and Longest day.** The average across days with tracked time, and the largest daily total.
+- **Sessions.** Choose **RECENT** for newest first or **LONGEST** for most time first. The bars are relative to your longest day. Scroll to see more days.
 
-Kronos installers include selectable plugin format components and bundled user guide files.
+The header also switches between light and dark. Drag a corner to resize the window while keeping its 4:3 shape.
 
-## Manual Plugin Paths
+## Back up and restore
 
-### macOS VST3
+Your DAW project normally saves the plugin state. A **.kronos** backup is a separate copy of your time log for archiving or restoring it.
 
-- Extension: `.vst3`
-- System-wide: `/Library/Audio/Plug-Ins/VST3`
-- User-only: `~/Library/Audio/Plug-Ins/VST3`
+1. Choose **Back up** in the menu. Enter a name and check the proposed filename.
+2. Save. Wait for the confirmation before closing. If the file exists, confirm replacement only when you intend to overwrite that backup.
+3. To recover a log, choose **Restore**. Pick a backup or use **Browse** to find it elsewhere. Compare the backup with the current log first.
 
-### macOS AU
+![Compare the backup with the current log before choosing Replace log](./manual_screenshots/Kronos%20Restore.png)
 
-- Extension: `.component`
-- System-wide: `/Library/Audio/Plug-Ins/Components`
-- User-only: `~/Library/Audio/Plug-Ins/Components`
+**Keep current** is selected by default. **Replace log** changes the current project’s tracking log. Make a separate backup of that project before replacing its log.
 
-### Windows VST3
+- **macOS backups** `~/Library/Application Support/KronosTimeTracker/Backups`
+- **Windows backups** `%APPDATA%\KronosTimeTracker\Backups`
 
-- Extension: `.vst3`
-- Common 64-bit path: `C:\Program Files\Common Files\VST3`
+## Install on macOS or Windows
 
-## Kronos UI
+**macOS.** Run the installer and select AU, VST3 or both. Use AU in a host that expects Audio Units. Use VST3 when your host and project use VST3. Restart the DAW or rescan its plugins before opening a session.
 
-<p align="center">
-  <img src="./manual_screenshots/Kronos%20v2%20Dark.png" alt="Kronos in the dark theme, tracking" width="80%">
-</p>
+- **AU** `/Library/Audio/Plug-Ins/Components`
+- **VST3** `/Library/Audio/Plug-Ins/VST3`
+- A per-user install uses the same paths under `~/Library`.
 
-The window has a header, a readout panel and a sessions panel. It scales as one piece from 400 x 300 to 1200 x 900, keeping its 4:3 shape.
+**Windows.** Run Setup and choose VST3. The installer also offers the Standalone application. Use the standard VST3 location unless the installer and your DAW are configured for a different folder.
 
-### Header
+- **VST3** `C:\Program Files\Common Files\VST3`
 
-- **Status chip**: shows `TRACKING`, `PAUSED` or, in Auto mode, `IDLE`.
-- **Theme toggle**: switches between the dark (default) and light themes.
-- **Menu**: opens the tracking mode, Back up, Restore and About.
+**Updating an existing session.** Keep the same plugin format as the saved project. Back up the time log before changing builds, including when moving between machines.
 
-### Readout Panel
+## Troubleshoot
 
-- **Dial**: the outer arc shows the position in the current minute and the inner arc the position in the current hour, both from your real project time. The ring of planetary symbols and the hexagram are decorative. They turn only while tracking and stop when paused.
-- **Start/Pause**: the button in the centre of the dial.
-- **Project time**: everything tracked in this project, as hours, minutes and seconds.
-- **This run**: time since tracking last started.
-- **Today**: time tracked on the current calendar day.
-- **Daily avg**: project time divided by the number of days that have tracked time.
-- **Longest day**: the most time tracked on a single day.
+- **Kronos is missing.** Confirm that your version of the DAW supports the installed format. Check its plugin folders and scan again. If an OS warning appears, confirm you have the intended installer from Jack.Lion Audio before continuing.
+- **The clock is idle.** Check the status chip, the mode and the host transport. In Auto, try clicking in the DAW or starting playback. Switch to Manual if the host’s foreground signal is unreliable.
+- **The total didn’t come back.** Check that the project was saved with Kronos on the track. Look for a .kronos backup, then compare it before restoring.
+- **The backup failed.** Check free space and write access. Save under a different filename and wait for confirmation.
 
-### Sessions Panel
+For help, include your Kronos version from **About Kronos**, OS, DAW, plugin format and the steps that led to the problem. [Jack.Lion Audio](https://jacklionaudio.com)
 
-- Lists every day with tracked time, and scrolls with your trackpad, mouse wheel or the scrollbar.
-- `RECENT` sorts newest first. `LONGEST` sorts by tracked time.
-- Each row shows the weekday, date, a bar scaled to your longest day, and the duration.
-- Today is marked `TDY` in the accent colour, and your longest day has the brightest bar.
-
-<p align="center">
-  <img src="./manual_screenshots/Kronos%20v2%20Light%20Menu.png" alt="Kronos in the light theme with the menu open" width="80%">
-</p>
-
-### Tracking Modes
-
-Open the menu to switch between `MANUAL` and `AUTO`. The mode is saved with the project, and new projects start on `MANUAL`.
-
-- **Manual** counts from Start until Pause, whatever you are doing.
-- **Auto** only counts while you are working. Time counts when your DAW is the app in front and you have used the mouse or keyboard in the last 5 minutes, or when the transport is playing or recording. Otherwise the status chip shows `IDLE` until you come back.
-
-Start/Pause still works in Auto. While paused, nothing counts.
-
-DAWs do not report what you are doing, so Auto works it out from those signals, and it can miss some things:
-
-- Playing a MIDI keyboard does not count as input, so with the transport stopped it goes idle after 5 minutes.
-- Time in another app does not count unless the transport is playing, even if it is part of your work.
-- A DAW that runs plugins in a separate process can look as if it is not in front, so Auto would only count during playback. Use Manual in that DAW.
-
-### Data Backup and Restoration
-
-Open the menu in the top right corner.
-
-**Back up** saves this project's full time log as a `.kronos` file. Enter a project name and check the file name shown beneath it. If that name already exists, Kronos asks before overwriting it. The saved screen only appears once the file has really been written. If saving fails, Kronos says why instead.
-
-**Restore** lists your saved backups with their totals. Choose one, or use `Browse...` to pick a file elsewhere, then compare your current log with the backup before deciding. `Keep current` is selected by default, and `Replace log` overwrites this project's log.
-
-Default backup locations:
-
-- macOS: `/Users/<YourUsername>/Library/Application Support/KronosTimeTracker/Backups`
-- Windows: `C:\Users\<YourUsername>\AppData\Roaming\KronosTimeTracker\Backups`
-
-### About
-
-Open the menu and choose `About Kronos` for the version, credits and links.
-
-## Tips
-
-- A new session bucket is created automatically per day.
-- Reopening on the same day keeps accumulating that day's total.
-- Time while your computer is asleep is not counted.
-- Pause tracking when taking breaks.
-- Save backups regularly.
-- Resize the window from corners; aspect ratio is preserved.
-
-## Troubleshooting
-
-### Plugin Not Appearing
-
-- Confirm your DAW scans the correct plugin folder.
-- Restart or rescan plugins in your DAW.
-
-### Plugin Not Saving Time
-
-- Confirm your DAW allows plugin state persistence.
-- Confirm write permissions for your user data directories.
-
-### macOS Security Prompt
-
-- If macOS blocks loading, review Security settings and allow the plugin if needed.
-
-## Support
-
-- Website: https://jacklionaudio.com
-- Email: jack.lion710@gmail.com
-- Instagram: [@jack.lion](https://www.instagram.com/jack.lion)
-- Gumroad: [More plugins](https://jacklion.gumroad.com)
-
-## Credits
-
-- Created by Jacob Leone (Jack.Lion)
-- V1 design by [Aznadel](https://linktr.ee/aznadel)
-
----
-
-Note: This manual reflects version 2.0.0 of Kronos.
+Kronos by Jacob Leone (Jack.Lion). Original interface design by [Aznadel](https://linktr.ee/aznadel).

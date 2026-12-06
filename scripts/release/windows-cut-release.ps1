@@ -19,8 +19,7 @@ if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$') {
 }
 
 if ([string]::IsNullOrWhiteSpace($SolutionDir)) {
-    $scriptRoot = Split-Path -Parent $PSScriptRoot
-    $SolutionDir = (Resolve-Path (Join-Path $scriptRoot "..\.." )).Path
+    $SolutionDir = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
 
 $SolutionDir = [System.IO.Path]::GetFullPath($SolutionDir)

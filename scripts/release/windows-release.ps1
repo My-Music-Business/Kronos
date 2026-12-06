@@ -28,8 +28,7 @@ try {
     }
 
     if ([string]::IsNullOrWhiteSpace($SolutionDir)) {
-        $scriptRoot = Split-Path -Parent $PSScriptRoot
-        $SolutionDir = (Resolve-Path (Join-Path $scriptRoot "..\.." )).Path
+        $SolutionDir = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
     }
 
     $SolutionDir = [System.IO.Path]::GetFullPath($SolutionDir)
@@ -50,7 +49,8 @@ try {
         $OutputRoot = Join-Path $SolutionDir "dist\windows"
     }
 
-    if ([string]::IsNullOrWhiteSpace($UserGuideSource)) {
+    $useDefaultGuide = [string]::IsNullOrWhiteSpace($UserGuideSource)
+    if ($useDefaultGuide) {
         $UserGuideSource = Join-Path $SolutionDir "Kronos_Manual\Kronos Manual\Kronos Manual.md"
     }
 
@@ -168,7 +168,17 @@ try {
             throw "User guide renderer not found: $renderUserGuideScript"
         }
 
-        & $renderUserGuideScript -SourceMarkdown $UserGuideSource -OutputDir $guideStage -ProductName $ProductName
+        $guideArguments = @{
+            SourceMarkdown = $UserGuideSource
+            OutputDir = $guideStage
+            ProductName = $ProductName
+        }
+        if ($useDefaultGuide -and -not $env:KRONOS_USER_GUIDE_PDF -and -not $env:KRONOS_USER_GUIDE_PDF_SHA256) {
+            $guideArguments.GuidePdf = Join-Path $SolutionDir "output\pdf\Kronos User Guide.pdf"
+            $guideDigest = Join-Path $SolutionDir "output\pdf\Kronos User Guide.sha256"
+            $guideArguments.GuidePdfSha = (Get-Content -LiteralPath $guideDigest -Raw).Trim()
+        }
+        & $renderUserGuideScript @guideArguments
 
         # The OFL requires the licence to travel with the embedded fonts.
         $fontLicenseStage = Join-Path $guideStage "Font Licenses"
