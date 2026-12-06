@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - codex/kronos-windows-ci
+      - codex/kronos-gpl-beta
   workflow_dispatch:
+    inputs:
+      retain_beta_artifacts:
+        description: Retain the installer and matching source archive on GitHub
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -81,3 +87,19 @@ jobs:
             if ($remove.ExitCode -ne 0) { throw "Uninstall failed: $($remove.ExitCode)" }
           }
           if ((Test-Path (Join-Path $app 'Kronos.exe')) -or (Test-Path $plugin)) { throw 'Kronos binaries remain after uninstall' }
+      - name: Pair the tested installer with its corresponding source
+        run: |
+          ./scripts/release/windows-gpl-beta-bundle.ps1 `
+            -Installer (Join-Path $env:RUNNER_TEMP 'kronos-installer\Kronos-2.0.0-setup.exe') `
+            -JuceRoot (Join-Path $env:RUNNER_TEMP 'juce-7.0.12\JUCE') `
+            -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-gpl-beta')
+      - name: Retain the installer, source archive, and checksums together
+        if: github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kronos-windows-x64-gpl-beta
+          path: |
+            ${{ runner.temp }}/kronos-gpl-beta/Kronos-Windows-x64-setup.exe
+            ${{ runner.temp }}/kronos-gpl-beta/Kronos-Windows-x64-corresponding-source.zip
+            ${{ runner.temp }}/kronos-gpl-beta/kronos-windows-beta.json
+          if-no-files-found: error
