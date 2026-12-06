@@ -300,7 +300,7 @@ try {
     Write-NewTestLogLines -Path $logFile -Offset ([ref]$logStreamOffset)
 
     if (-not (Test-Path $resultFile) -or (Get-Item $resultFile).Length -eq 0) {
-        throw "No test results produced. Check log file: $logFile"
+        throw "No test results produced (process exit code $($process.ExitCode)). Check log file: $logFile"
     }
 
     $failuresRaw = (Get-Content -Raw -Path $resultFile).Trim()

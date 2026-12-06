@@ -552,12 +552,28 @@ bool KronosAudioProcessor::applyState(const void* data, int sizeInBytes, bool re
         {
             const auto key = entry.getProperty("key").toString();
             const auto seconds = static_cast<juce::int64>(entry.getProperty("time"));
-            const auto tokens = juce::StringArray::fromTokens(key, "-", {});
-            const juce::Time date(tokens[0].getIntValue(), tokens[1].getIntValue() - 1,
-                                  tokens[2].getIntValue(), 12, 0, 0, 0, true);
+            if (seconds < 0 || timePerDate.contains(key) || key.length() != 10
+                || key[4] != '-' || key[7] != '-')
+                continue;
 
-            // A key that does not survive a round trip is not a real calendar day
-            if (tokens.size() != 3 || seconds < 0 || makeDateKey(date) != key || timePerDate.contains(key))
+            const auto yearText = key.substring(0, 4);
+            const auto monthText = key.substring(5, 7);
+            const auto dayText = key.substring(8, 10);
+            constexpr auto digits = "0123456789";
+            if (!yearText.containsOnly(digits) || !monthText.containsOnly(digits) || !dayText.containsOnly(digits))
+                continue;
+
+            const auto year = yearText.getIntValue();
+            const auto month = monthText.getIntValue() - 1;
+            const auto day = dayText.getIntValue();
+            if (year == 0 || !juce::isPositiveAndBelow(month, 12) || day < 1 || day > 31)
+                continue;
+
+            const juce::Time date(year, month, day, 12, 0, 0, 0, true);
+            // A failed local-time conversion returns -1 second. Some Windows
+            // CRT date functions terminate the process on that timestamp.
+            if (date.toMilliseconds() == -1000
+                || date.getYear() != year || date.getMonth() != month || date.getDayOfMonth() != day)
                 continue;
 
             timePerDate.set(key, seconds);
@@ -2000,6 +2016,9 @@ public:
             times.add({ "not-a-date", 50 });
             times.add({ "2026-02-30", 70 });
             times.add({ "2026-3-5", 60 });
+            times.add({ "2026-00-10", 80 });
+            times.add({ "0000-02-10", 90 });
+            times.add({ "2026-02-0x", 110 });
             times.add({ "2026-03-09", -500 });
 
             auto state = buildStateWithTrackingData(processor, -999, { day, day, day }, times);
