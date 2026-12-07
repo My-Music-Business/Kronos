@@ -107,6 +107,21 @@ sign_bundle "${AU_SOURCE}"
 
 "${SCRIPT_DIR}/render-user-guide.sh" "${USER_GUIDE_SOURCE}" "${GUIDE_PAYLOAD_DIR}"
 
+guide_pdf="${REPO_ROOT}/output/pdf/Kronos User Guide.pdf"
+guide_checksum="${REPO_ROOT}/output/pdf/Kronos User Guide.sha256"
+if [[ ! -f "${guide_pdf}" || ! -f "${guide_checksum}" ]]; then
+  echo "ERROR: The approved guide PDF and checksum are required." >&2
+  exit 1
+fi
+guide_expected="$(cat "${guide_checksum}")"
+guide_actual="$(shasum -a 256 "${guide_pdf}" | awk '{print $1}')"
+if [[ ! "${guide_expected}" =~ ^[0-9a-f]{64}$ || "${guide_actual}" != "${guide_expected}" ]]; then
+  echo "ERROR: The approved guide PDF checksum did not match." >&2
+  exit 1
+fi
+cp "${guide_pdf}" "${GUIDE_PAYLOAD_DIR}/Kronos User Guide.pdf"
+
+
 # The OFL requires the licence to travel with the embedded fonts.
 mkdir -p "${GUIDE_PAYLOAD_DIR}/Font Licenses"
 cp "${REPO_ROOT}"/Resources/fonts/*-OFL.txt "${GUIDE_PAYLOAD_DIR}/Font Licenses/"
