@@ -167,10 +167,13 @@ HTML
 
   setup_line='<line choice="choice.app"/>'
   setup_conclusion='<conclusion file="Activation.html"/>'
-  setup_choice="<choice id="choice.app" visible="true" selected="true" enabled="true" title="Kronos app" description="Install the standalone app for optional activation setup">
+  setup_choice="$(cat <<EOF
+  <choice id="choice.app" visible="true" selected="true" enabled="true" title="Kronos app" description="Install the standalone app for optional activation setup">
     <pkg-ref id="${PKG_IDENTIFIER}.app"/>
   </choice>
-  <pkg-ref id="${PKG_IDENTIFIER}.app" version="${VERSION}">$(basename "${setup_component}")</pkg-ref>"
+  <pkg-ref id="${PKG_IDENTIFIER}.app" version="${VERSION}">$(basename "${setup_component}")</pkg-ref>
+EOF
+)"
   product_resources=(--resources "${setup_resources}")
 fi
 
