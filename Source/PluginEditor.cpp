@@ -17,6 +17,90 @@ namespace
 {
 constexpr int baseWidth = 600, baseHeight = 450;
 constexpr int ambientFrameRate = 30, restingFrameRate = 1;
+
+class ActivationSheet final : public KronosSheet
+{
+public:
+    ActivationSheet()
+    {
+        key.setName("Licence key");
+        key.setTitle("Licence key");
+        key.setTextToShowWhenEmpty("Enter your key", juce::Colour(0xff929894));
+        key.setInputRestrictions(128);
+        key.setPasswordCharacter(juce::juce_wchar(0x2022));
+        key.onTextChange = [this]
+        {
+            verify.setEnabled(key.getText().isNotEmpty());
+            message.setText({}, juce::dontSendNotification);
+        };
+        key.onReturnKey = [this] { if (verify.isEnabled()) verifyKey(); };
+        key.onEscapeKey = [this] { cancelOrClose(); };
+        skip.onActivated = [this] { cancelOrClose(); };
+        verify.onActivated = [this] { verifyKey(); };
+        verify.setEnabled(false);
+        key.setExplicitFocusOrder(1);
+        verify.setExplicitFocusOrder(2);
+        skip.setExplicitFocusOrder(3);
+        message.setTitle("Activation status");
+        message.setFont(KronosLookAndFeel::font(KronosLookAndFeel::Face::sansRegular, 13.0f));
+        addAndMakeVisible(key);
+        addAndMakeVisible(message);
+        addAndMakeVisible(skip);
+        addAndMakeVisible(verify);
+    }
+
+    juce::String getKicker() const override { return "JACK.LION AUDIO"; }
+    juce::String getSheetTitle() const override { return "Activate Kronos"; }
+    int getPreferredHeight() const override { return 205; }
+    void focusDefaultControl() override { key.grabKeyboardFocus(); }
+
+    void lookAndFeelChanged() override
+    {
+        using Theme = KronosLookAndFeel;
+        key.setColour(juce::TextEditor::backgroundColourId, findColour(Theme::groundColourId));
+        key.setColour(juce::TextEditor::textColourId, findColour(Theme::textColourId));
+        key.setColour(juce::TextEditor::outlineColourId, findColour(Theme::lineColourId));
+        key.setColour(juce::TextEditor::focusedOutlineColourId, findColour(Theme::accentColourId));
+        key.setFont(Theme::font(Theme::Face::monoRegular, 15.0f));
+        message.setColour(juce::Label::textColourId, findColour(Theme::mutedColourId));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        using Theme = KronosLookAndFeel;
+        g.setColour(findColour(Theme::textColourId));
+        g.setFont(Theme::font(Theme::Face::sansBold, 23.0f));
+        g.drawText(getSheetTitle(), 0, 0, getWidth(), 29, juce::Justification::centredLeft);
+        drawParagraph(g, "Enter the key from your Jack.Lion Library. You can also set it up later in the Kronos menu.",
+                      Theme::font(Theme::Face::sansRegular, 14.0f), findColour(Theme::mutedColourId),
+                      { 0, 34, static_cast<float>(getWidth()), 45 });
+        g.setColour(findColour(Theme::mutedColourId));
+        g.setFont(Theme::font(Theme::Face::monoMedium, 10.0f, 0.12f));
+        g.drawText("LICENCE KEY", 0, 85, getWidth(), 17, juce::Justification::centredLeft);
+    }
+
+    void resized() override
+    {
+        key.setBounds(0, 105, getWidth(), 37);
+        message.setBounds(0, 145, getWidth(), 19);
+        auto actions = getLocalBounds().removeFromBottom(36);
+        verify.setBounds(actions.removeFromRight(116));
+        actions.removeFromRight(8);
+        skip.setBounds(actions.removeFromRight(92));
+    }
+
+private:
+    void verifyKey()
+    {
+        key.clear();
+        message.setText("Key verification is unavailable in this preview.", juce::dontSendNotification);
+    }
+
+    juce::TextEditor key;
+    juce::Label message;
+    KronosButton skip { "Not now", KronosButton::Style::secondary };
+    KronosButton verify { "Verify key", KronosButton::Style::primary };
+};
 }
 
 //==============================================================================
@@ -48,7 +132,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     readout.setBounds(16, 56, 568, 188);
     sessions.setBounds(16, 256, 568, 178);
     menuDismiss.setBounds(content.getLocalBounds());
-    menu.setBounds(baseWidth - 16 - 176, 48, 176, 166);
+    menu.setBounds(baseWidth - 16 - 176, 48, 176, 200);
     sheetHost.setBounds(content.getLocalBounds());
 
     readout.dial.playButton.onActivated = [this]
@@ -70,6 +154,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     menu.backupItem.onActivated = [this] { openSheet(Sheet::backup); };
     menu.restoreItem.onActivated = [this] { openSheet(Sheet::restore); };
     menu.aboutItem.onActivated = [this] { openSheet(Sheet::about); };
+    menu.activationItem.onActivated = [this] { openSheet(Sheet::activation); };
     menu.onDismiss = [this]
     {
         setMenuOpen(false);
@@ -116,6 +201,21 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     audioProcessor.parameters->addParameterListener("trackingMode", this);
 
     setSize(baseWidth, baseHeight);
+
+    if (juce::JUCEApplicationBase::isStandaloneApp()
+        && juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--activate"))
+    {
+        static bool setupOpened = false;
+        if (! setupOpened)
+        {
+            setupOpened = true;
+            juce::MessageManager::callAsync([editor = juce::Component::SafePointer<KronosAudioProcessorEditor>(this)]
+            {
+                if (editor != nullptr)
+                    editor->openSheet(Sheet::activation, false);
+            });
+        }
+    }
     lastTickTime = juce::Time::getMillisecondCounterHiRes();
     updateFrameRate();
 }
@@ -293,6 +393,7 @@ void KronosAudioProcessorEditor::openSheet(Sheet sheet, bool animate)
         case Sheet::backup:  sheetHost.open(std::make_unique<BackupComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::restore: sheetHost.open(std::make_unique<RestoreComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::about:   sheetHost.open(std::make_unique<AboutComponent>(), animate && motionEnabled); break;
+        case Sheet::activation: sheetHost.open(std::make_unique<ActivationSheet>(), animate && motionEnabled); break;
     }
 }
 

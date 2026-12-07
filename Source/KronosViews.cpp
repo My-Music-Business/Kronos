@@ -759,6 +759,9 @@ MenuPanel::MenuPanel()
     addAndMakeVisible(autoButton);
     addAndMakeVisible(backupItem);
     addAndMakeVisible(restoreItem);
+    activationItem.setButtonText("Activate official copy");
+    activationItem.setIcon(KronosArt::checkIcon(), 16.0f, 14.0f, 1.2f);
+    addAndMakeVisible(activationItem);
     addAndMakeVisible(aboutItem);
 }
 
@@ -785,6 +788,7 @@ void MenuPanel::resized()
     backupItem.setBounds(area.removeFromTop(34));
     restoreItem.setBounds(area.removeFromTop(34));
     area.removeFromTop(9);
+    activationItem.setBounds(area.removeFromTop(34));
     aboutItem.setBounds(area.removeFromTop(34));
 }
 

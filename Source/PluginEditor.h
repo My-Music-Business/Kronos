@@ -31,7 +31,7 @@ public:
     void visibilityChanged() override;
     void parentHierarchyChanged() override;
 
-    enum class Sheet { backup, restore, about };
+    enum class Sheet { backup, restore, about, activation };
 
     void openSheet(Sheet sheet, bool animate = true);
     void setMenuOpen(bool shouldBeOpen);

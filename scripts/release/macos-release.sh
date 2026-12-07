@@ -16,6 +16,7 @@ PKG_IDENTIFIER="${PKG_IDENTIFIER:-com.Jack_Lion.Kronos.installer}"
 NOTARIZE="${NOTARIZE:-1}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-kronos-plugin}"
 SKIP_XCODEBUILD="${SKIP_XCODEBUILD:-0}"
+INCLUDE_SETUP_APP="${INCLUDE_SETUP_APP:-0}"
 USER_GUIDE_SOURCE="${USER_GUIDE_SOURCE:-${REPO_ROOT}/Kronos_Manual/Kronos Manual/Kronos Manual.md}"
 VST3_INSTALL_LOCATION="${VST3_INSTALL_LOCATION:-Library/Audio/Plug-Ins/VST3}"
 AU_INSTALL_LOCATION="${AU_INSTALL_LOCATION:-Library/Audio/Plug-Ins/Components}"
@@ -131,16 +132,63 @@ pkgbuild \
   --install-location "${GUIDE_INSTALL_LOCATION}" \
   "${GUIDE_COMPONENT_PKG}"
 
+setup_line=""
+setup_choice=""
+setup_conclusion=""
+product_resources=()
+if [[ "${INCLUDE_SETUP_APP}" == "1" ]]; then
+  setup_source="${BUILD_DIR}/${PRODUCT_NAME}.app"
+  setup_component="${COMPONENT_PKG_DIR}/${PRODUCT_NAME}-app.pkg"
+  setup_resources="${STAGE_DIR}/installer-resources"
+
+  if [[ ! -d "${setup_source}" ]]; then
+    echo "ERROR: Standalone app is required for activation setup." >&2
+    exit 1
+  fi
+
+  sign_bundle "${setup_source}"
+  pkgbuild --component "${setup_source}" \
+    --identifier "${PKG_IDENTIFIER}.app" \
+    --version "${VERSION}" \
+    --install-location "Applications" "${setup_component}"
+
+  mkdir -p "${setup_resources}"
+  cat > "${setup_resources}/Activation.html" <<'HTML'
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Finish Kronos setup</title></head>
+<body>
+<h1>Finish Kronos setup</h1>
+<p>Open Kronos from Applications. In the Kronos menu, choose <strong>Activate official copy</strong> and enter the key from your Jack.Lion Library.</p>
+<p>Choose <strong>Not now</strong> to start tracking time and enter your key later.</p>
+</body>
+</html>
+HTML
+
+  setup_line='<line choice="choice.app"/>'
+  setup_conclusion='<conclusion file="Activation.html"/>'
+  setup_choice="$(cat <<EOF
+  <choice id="choice.app" visible="true" selected="true" enabled="true" title="Kronos app" description="Install the standalone app for optional activation setup">
+    <pkg-ref id="${PKG_IDENTIFIER}.app"/>
+  </choice>
+  <pkg-ref id="${PKG_IDENTIFIER}.app" version="${VERSION}">$(basename "${setup_component}")</pkg-ref>
+EOF
+)"
+  product_resources=(--resources "${setup_resources}")
+fi
+
 cat > "${DIST_XML}" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>${PRODUCT_NAME} ${VERSION}</title>
   <options customize="always" require-scripts="false"/>
+  ${setup_conclusion}
   <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
   <choices-outline>
     <line choice="choice.vst3"/>
     <line choice="choice.au"/>
     <line choice="choice.guide"/>
+    ${setup_line}
   </choices-outline>
   <choice id="choice.vst3" visible="true" selected="true" enabled="true" title="${PRODUCT_NAME} VST3" description="Install VST3 plugin format">
     <pkg-ref id="${PKG_IDENTIFIER}.vst3"/>
@@ -151,6 +199,7 @@ cat > "${DIST_XML}" <<EOF
   <choice id="choice.guide" visible="true" selected="true" enabled="true" title="${PRODUCT_NAME} User Guide" description="Install local user guide files (HTML/Markdown)">
     <pkg-ref id="${PKG_IDENTIFIER}.guide"/>
   </choice>
+  ${setup_choice}
   <pkg-ref id="${PKG_IDENTIFIER}.vst3" version="${VERSION}">$(basename "${VST3_COMPONENT_PKG}")</pkg-ref>
   <pkg-ref id="${PKG_IDENTIFIER}.au" version="${VERSION}">$(basename "${AU_COMPONENT_PKG}")</pkg-ref>
   <pkg-ref id="${PKG_IDENTIFIER}.guide" version="${VERSION}">$(basename "${GUIDE_COMPONENT_PKG}")</pkg-ref>
@@ -159,6 +208,7 @@ EOF
 
 productbuild \
   --distribution "${DIST_XML}" \
+  ${product_resources[@]+"${product_resources[@]}"} \
   --package-path "${COMPONENT_PKG_DIR}" \
   --identifier "${PKG_IDENTIFIER}" \
   --version "${VERSION}" \
