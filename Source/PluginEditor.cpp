@@ -17,6 +17,48 @@ namespace
 {
 constexpr int baseWidth = 600, baseHeight = 450;
 constexpr int ambientFrameRate = 30, restingFrameRate = 1;
+constexpr auto kronosVerifyUrl = "https://t00wywm2tl.execute-api.us-east-1.amazonaws.com/v1/native/kronos/verify";
+std::atomic<juce::int64> verifiedKronosBetaUntil { 0 };
+
+struct KronosVerification
+{
+    juce::int64 expiresAt = 0;
+    juce::String message;
+};
+
+KronosVerification verifyKronosBetaKey(const juce::String& code)
+{
+    juce::var body(new juce::DynamicObject());
+    body.getDynamicObject()->setProperty("key", code);
+    int status = 0;
+    const auto options = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inPostData)
+                             .withHttpRequestCmd("POST")
+                             .withExtraHeaders("Content-Type: application/json")
+                             .withConnectionTimeoutMs(4500)
+                             .withNumRedirectsToFollow(0)
+                             .withStatusCode(&status);
+    auto response = juce::URL(kronosVerifyUrl).withPOSTData(juce::JSON::toString(body, true)).createInputStream(options);
+    if (status == 403)
+        return { 0, "This beta key could not be verified. Check your Jack.Lion Library." };
+    if (!response || status != 200)
+        return { 0, "Verification is unavailable. You can try again later." };
+
+    juce::MemoryOutputStream content;
+    const auto length = content.writeFromInputStream(*response, 1025);
+    auto payload = juce::JSON::parse(content.toString());
+    auto* data = payload.getDynamicObject();
+    if (length <= 0 || length > 1024 || data == nullptr || data->getProperties().size() != 3
+        || data->getProperty("product").toString() != "kronos"
+        || data->getProperty("status").toString() != "verified")
+        return { 0, "Verification returned an unexpected response." };
+
+    const auto expiry = data->getProperty("expiresAt");
+    const auto now = juce::Time::currentTimeMillis();
+    if (!expiry.isInt64() || static_cast<juce::int64>(expiry) <= now
+        || static_cast<juce::int64>(expiry) > now + 30 * juce::int64(24 * 60 * 60 * 1000))
+        return { 0, "Verification returned an unexpected expiry." };
+    return { static_cast<juce::int64>(expiry), "Official Kronos beta access verified." };
+}
 
 class ActivationSheet final : public KronosSheet
 {
@@ -30,7 +72,7 @@ public:
         key.setPasswordCharacter(juce::juce_wchar(0x2022));
         key.onTextChange = [this]
         {
-            verify.setEnabled(key.getText().isNotEmpty());
+            verify.setEnabled(!verifying && key.getText().isNotEmpty());
             message.setText({}, juce::dontSendNotification);
         };
         key.onReturnKey = [this] { if (verify.isEnabled()) verifyKey(); };
@@ -47,6 +89,8 @@ public:
         addAndMakeVisible(message);
         addAndMakeVisible(skip);
         addAndMakeVisible(verify);
+        if (verifiedKronosBetaUntil.load() > juce::Time::currentTimeMillis())
+            message.setText("Official Kronos beta access verified.", juce::dontSendNotification);
     }
 
     juce::String getKicker() const override { return "JACK.LION AUDIO"; }
@@ -92,10 +136,39 @@ public:
 private:
     void verifyKey()
     {
+        auto code = key.getText().trim();
+        if (code.isEmpty() || verifying)
+            return;
+
+        verifying = true;
         key.clear();
-        message.setText("Key verification is unavailable in this preview.", juce::dontSendNotification);
+        key.setEnabled(false);
+        verify.setEnabled(false);
+        message.setText("Checking your Kronos beta key…", juce::dontSendNotification);
+        auto safe = juce::Component::SafePointer<ActivationSheet>(this);
+        if (!juce::Thread::launch([safe, code = std::move(code)]
+        {
+            const auto result = verifyKronosBetaKey(code);
+            juce::MessageManager::callAsync([safe, result]
+            {
+                if (safe != nullptr)
+                    safe->finishVerification(result);
+            });
+        }))
+            finishVerification({ 0, "Could not start verification. You can try again." });
     }
 
+    void finishVerification(const KronosVerification& result)
+    {
+        verifying = false;
+        key.setEnabled(true);
+        verify.setEnabled(key.getText().isNotEmpty());
+        if (result.expiresAt > 0)
+            verifiedKronosBetaUntil.store(result.expiresAt);
+        message.setText(result.message, juce::dontSendNotification);
+    }
+
+    bool verifying = false;
     juce::TextEditor key;
     juce::Label message;
     KronosButton skip { "Not now", KronosButton::Style::secondary };
@@ -372,6 +445,8 @@ void KronosAudioProcessorEditor::setMenuOpen(bool shouldBeOpen)
 
     if (shouldBeOpen)
     {
+        menu.activationItem.setButtonText(verifiedKronosBetaUntil.load() > juce::Time::currentTimeMillis()
+                                         ? "Kronos beta verified" : "Activate official copy");
         menuDismiss.toFront(false);
         menu.toFront(false);
 
