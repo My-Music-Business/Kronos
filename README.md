@@ -1,14 +1,12 @@
-# Kronos - DAW Time Tracking Plugin
+# Kronos
 
-V2.0.0
-
-**Official release coming March 1st 2025!**
+An open-source time tracker for music production sessions in your DAW.
 
 <p align="center">
   <img src="./Kronos_Manual/Kronos%20Manual/manual_screenshots/Kronos%20v2%20Dark.png" alt="Kronos UI">
 </p>
 
-Kronos is a simple yet powerful time tracking plugin for your DAW. Keep track of how much time you spend on your music production sessions with an elegant, easy-to-use interface.
+[User guide](Kronos_Manual/Kronos%20Manual/Kronos%20Manual.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/My-Music-Business/Kronos/issues)
 
 ## Features
 
@@ -27,10 +25,12 @@ Kronos is a simple yet powerful time tracking plugin for your DAW. Keep track of
 
 ## Installation
 
+Use an installer published through an official release, or build from source using the steps below. A GitHub Actions test run is build evidence. Its artifacts may expire.
+
 ### Supported Formats
 
-- VST3
-- AU (Mac only)
+- macOS: Audio Unit and VST3
+- Windows x64: VST3 and Standalone
 
 ### System Requirements
 
@@ -46,21 +46,18 @@ Kronos is a simple yet powerful time tracking plugin for your DAW. Keep track of
 - C++20 compatible compiler
 - Visual Studio 2022 (Windows) or Xcode (macOS)
 
-### Build Steps
+### Build steps
 
-1. Clone the repository:
+Install [Git LFS](https://git-lfs.com/) before cloning. The manual's screenshots use Git LFS.
 
 ```bash
-git clone https://github.com/jacklion710/kronos.git
+git lfs install
+git clone https://github.com/My-Music-Business/Kronos.git
+cd Kronos
+git lfs pull
 ```
 
-2. Download and install JUCE v7.0.12 from [JUCE&#39;s website](https://juce.com/get-juce/download)
-
-**Note:** You may need to visit the JUCE github [releases](https://github.com/juce-framework/JUCE/releases) page to find the correct version.
-
-3. Open `Kronos.jucer` in Projucer
-4. Generate project files for your IDE
-5. Build the project in your IDE
+Open `Kronos.jucer` in [Projucer from JUCE 7.0.12](https://github.com/juce-framework/JUCE/releases/tag/7.0.12). Set the JUCE module paths for your machine, then save to generate the Xcode or Visual Studio project. Start with the standalone target for development. See [Contributing](CONTRIBUTING.md#build-and-test) for the test commands and how to keep development builds separate from a DAW installation.
 
 ## Testing
 
@@ -121,7 +118,7 @@ Release packaging enforces this gate on both platforms:
 - `/Source` - Core plugin implementation
 - `/Resources/fonts` - Embedded Source Sans 3 and JetBrains Mono, with their OFL licences
 - `/docs/redesign` - The v2 design handoff, spec and screenshots
-- `/JuceLibraryCode` - JUCE framework code
+- `/JuceLibraryCode` - Generated project code and embedded resources
 
 ## Development
 
@@ -139,10 +136,10 @@ The plugin is built using JUCE framework and follows a standard audio plugin arc
 
 ## Release Pipeline
 
-Kronos now includes the same local-first Mac/Windows release pipeline structure used in your other JUCE plugin repos.
+The maintainer release scripts package and test the installers. The macOS release uses Developer ID signing and Apple notarization.
 
-- macOS docs: `docs/release-macos.md`
-- Windows docs: `docs/release-windows.md`
+- [macOS release instructions](docs/release-macos.md)
+- [Windows release instructions](docs/release-windows.md)
 - Release scripts: `scripts/release/`
 - macOS `Kronos - All` + `Release` now auto-runs signing/notarization/pkg packaging (override with env vars documented in `docs/release-macos.md`)
 
@@ -168,33 +165,10 @@ V1 design by Aznadel
 - Gumroad: [\[More plugins\]](https://jacklion.gumroad.com)
 - Tech Portfolio: [\[Jacob Leones Tech Portfolio\]](https://jacobleone.tech)
 
-### Contributing Code
+## Contribute
 
-- Fork the repository
-- Create a feature branch (`git checkout -b feature/NewFeature`)
-- Commit your changes (`git commit -m 'Add some NewFeature'`)
-- Push to the branch (`git push origin feature/NewFeature`)
-- Open a Pull Request
-
-#### Guidelines
-
-- Follow existing code style and conventions
-- Update documentation as needed at `./Kronos_Manual/Kronos Manual/Kronos Manual.md`
-
-#### Feature Requests & Bug Reports
-
-- Use the Issues tab on GitHub to submit feature requests or bug reports (**preffered**)
-- Clearly describe the proposed feature or bug with relevant details
-- For bugs, include steps to reproduce and expected behavior
-- For bug reports you may also reach me directly at [jack.lion710@gmail.com](mailto:jack.lion710@gmail.com)
-
-#### Getting Help
-
-- Check existing Issues and Pull Requests before creating new ones
-- Review the documentation in the Kronos Manual
-
-I appreciate all contributions that help make Kronos better!
+Read [CONTRIBUTING.md](CONTRIBUTING.md) to build, run the tests, and open a pull request. Use [GitHub Issues](https://github.com/My-Music-Business/Kronos/issues) for bugs and feature requests.
 
 ## License
 
-Kronos is licensed under the GPL v3. Redistribution of compiled binaries is discouraged unless significant modifications are made. See the LICENSE file for details.
+Kronos is licensed under the GNU General Public License, version 3 or later. See the [copyright and licence notice](LICENSE) and the [full GPLv3 text](COPYING). The embedded fonts have their own notices in [Resources/fonts](Resources/fonts).
