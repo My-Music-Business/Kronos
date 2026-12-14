@@ -194,7 +194,3 @@ V1 design by Aznadel
 - Review the documentation in the Kronos Manual
 
 I appreciate all contributions that help make Kronos better!
-
-## License
-
-Kronos is licensed under the GPL v3. Redistribution of compiled binaries is discouraged unless significant modifications are made. See the LICENSE file for details.

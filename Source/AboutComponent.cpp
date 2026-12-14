@@ -76,6 +76,6 @@ void AboutComponent::paint(juce::Graphics& g)
 
     g.setColour(faint);
     g.setFont(KLF::font(KLF::Face::monoRegular, 10.0f, 0.12f));
-    g.drawText(juce::String(juce::CharPointer_UTF8("GPL v3 \xc2\xb7 JACK.LION")),
+    g.drawText("JACK.LION",
                juce::Rectangle<float>(0.0f, 206.0f, width, 14.0f), juce::Justification::centredLeft, false);
 }
