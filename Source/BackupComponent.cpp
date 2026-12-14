@@ -11,8 +11,15 @@ BackupComponent::BackupComponent(KronosAudioProcessor& p) : audioProcessor(p)
     projectNameEditor.setFont(KLF::font(KLF::Face::monoRegular, 13.0f, 0.06f));
     projectNameEditor.setIndents(12, 10);
     projectNameEditor.setBorder(juce::BorderSize<int>(0));
-    projectNameEditor.setText("MY PROJECT", juce::dontSendNotification);
-    projectNameEditor.onTextChange = [this] { errorText.clear(); repaint(); };
+    projectNameEditor.setText(audioProcessor.backupNameDraft.isNotEmpty() ? audioProcessor.backupNameDraft
+                                                                           : juce::String("MY PROJECT"),
+                              juce::dontSendNotification);
+    projectNameEditor.onTextChange = [this]
+    {
+        audioProcessor.backupNameDraft = projectNameEditor.getText();
+        errorText.clear();
+        repaint();
+    };
     projectNameEditor.onReturnKey = [this] { initiateBackup(); };
     projectNameEditor.onEscapeKey = [this] { cancelOrClose(); };
     addAndMakeVisible(projectNameEditor);

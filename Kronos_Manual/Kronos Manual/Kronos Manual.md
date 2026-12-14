@@ -83,7 +83,7 @@ The window has a header, a readout panel and a sessions panel. It scales as one 
 ### Header
 
 - **Status chip**: shows `TRACKING`, `PAUSED` or, in Auto mode, `IDLE`.
-- **Theme toggle**: switches between the dark (default) and light themes.
+- **Theme toggle**: switches between the dark and light themes. A new Kronos starts in the theme you chose last; a saved project keeps its own.
 - **Menu**: opens the tracking mode, Back up, Restore and About.
 
 ### Readout Panel
@@ -126,7 +126,7 @@ DAWs do not report what you are doing, so Auto works it out from those signals, 
 
 Open the menu in the top right corner.
 
-**Back up** saves this project's full time log as a `.kronos` file. Enter a project name and check the file name shown beneath it. If that name already exists, Kronos asks before overwriting it. The saved screen only appears once the file has really been written. If saving fails, Kronos says why instead.
+**Back up** saves this project's full time log as a `.kronos` file. Enter a project name and check the file name shown beneath it. If that name already exists, Kronos asks before overwriting it. The saved screen only appears once the file has really been written. If saving fails, Kronos says why instead. The name you type stays in the field while Kronos is open, even if you close the sheet.
 
 **Restore** lists your saved backups with their totals. Choose one, or use `Browse...` to pick a file elsewhere, then compare your current log with the backup before deciding. `Keep current` is selected by default, and `Replace log` overwrites this project's log.
 
@@ -147,6 +147,7 @@ Open the menu and choose `About Kronos` for the version, credits and links.
 - Pause tracking when taking breaks.
 - Save backups regularly.
 - Resize the window from corners; aspect ratio is preserved.
+- Keys, once Kronos has the keyboard: Tab moves between controls, Space or Return presses the one in focus, and Escape closes the menu or a sheet. A click outside closes them too.
 
 ## Troubleshooting
 

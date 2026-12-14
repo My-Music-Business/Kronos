@@ -65,6 +65,64 @@ private:
 };
 }
 
+// Machine settings: where a new instance starts, kept outside every session in
+// Application Support (macOS) or AppData (Windows): Jack.Lion/Kronos/settings.xml.
+// Plugin UX standard 7.1.
+namespace kronos::machine
+{
+juce::File& testFile()
+{
+    static juce::File f;
+    return f;
+}
+
+juce::PropertiesFile::Options options()
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = "settings";
+    o.filenameSuffix = "xml";
+    o.folderName = "Jack.Lion/Kronos";
+    o.osxLibrarySubFolder = "Application Support";
+    o.storageFormat = juce::PropertiesFile::storeAsXML;
+    o.millisecondsBeforeSaving = -1; // saved explicitly, so no timer is needed
+    return o;
+}
+
+// Test runs never read or write the real file unless a test points it elsewhere
+bool available()
+{
+    if (testFile() != juce::File())
+        return true;
+
+    return !(isEnvEnabled("KRONOS_TEST_MODE") || isEnvEnabled("KRONOS_RUN_TESTS") || gEmbeddedTestsRunning.load());
+}
+
+juce::File file() { return testFile() != juce::File() ? testFile() : options().getDefaultFile(); }
+
+bool darkMode()
+{
+    if (!available())
+        return true;
+
+    return juce::PropertiesFile(file(), options()).getBoolValue("darkMode", true);
+}
+
+void rememberDarkMode(bool isDark)
+{
+    if (!available())
+        return;
+
+    juce::PropertiesFile settings(file(), options());
+    settings.setValue("darkMode", isDark);
+    settings.saveIfNeeded();
+}
+}
+
+void KronosAudioProcessor::setMachineSettingsFileForTests(const juce::File& settingsFile)
+{
+    kronos::machine::testFile() = settingsFile;
+}
+
 //==============================================================================
 KronosAudioProcessor::KronosAudioProcessor(std::function<juce::Time()> nowProvider)
 #ifndef JucePlugin_PreferredChannelConfigurations
@@ -122,6 +180,11 @@ KronosAudioProcessor::KronosAudioProcessor(std::function<juce::Time()> nowProvid
 
     // Then create the parameters with the layout
     parameters = std::make_unique<juce::AudioProcessorValueTreeState>(*this, nullptr, "Parameters", std::move(layout));
+
+    // A new instance starts in the theme last chosen on this computer; a saved
+    // session still restores its own (Jacob, December 14, 2026)
+    if (auto* darkMode = parameters->getParameter("darkMode"))
+        darkMode->setValueNotifyingHost(kronos::machine::darkMode() ? 1.0f : 0.0f);
 
     startTime = getCurrentTime();
     totalTimeInSeconds = 0;
@@ -718,6 +781,12 @@ void KronosAudioProcessor::setDarkMode(bool isDark)
     auto* param = parameters->getParameter("darkMode");
     if (param != nullptr)
         param->setValueNotifyingHost(isDark ? 1.0f : 0.0f);
+}
+
+void KronosAudioProcessor::chooseDarkMode(bool isDark)
+{
+    setDarkMode(isDark);
+    kronos::machine::rememberDarkMode(isDark);
 }
 
 bool KronosAudioProcessor::isSuspended() const
@@ -1534,6 +1603,42 @@ public:
             expect(targetProcessor.getDateSortMode() == KronosAudioProcessor::DateSortMode::MostTime,
                    "Sort mode should restore to MostTime.");
             expect(targetProcessor.isTracking(), "Tracking parameter value should restore as true.");
+        }
+
+        emitEmbeddedTestLog("[TEST] New instances start in the last chosen theme; sessions keep their own");
+        beginTest("New instances start in the last chosen theme; sessions keep their own");
+        {
+            const auto settingsFile = juce::File::createTempFile("kronos-settings.xml");
+            KronosAudioProcessor::setMachineSettingsFileForTests(settingsFile);
+            FakeClock clock(juce::Time(2025, 0, 14, 10, 0, 0, 0, true));
+
+            {
+                KronosAudioProcessor fresh([&clock]() { return clock.now(); });
+                expect(fresh.isDarkMode(), "With no settings file, a new instance starts dark.");
+            }
+
+            juce::MemoryBlock darkSession;
+            {
+                KronosAudioProcessor chooser([&clock]() { return clock.now(); });
+                chooser.getStateInformation(darkSession);
+                chooser.chooseDarkMode(false);
+            }
+
+            {
+                KronosAudioProcessor next([&clock]() { return clock.now(); });
+                expect(!next.isDarkMode(), "After choosing light, a new instance starts light.");
+
+                next.setDarkMode(true); // a session or the host setting it is not a choice
+                KronosAudioProcessor after([&clock]() { return clock.now(); });
+                expect(!after.isDarkMode(), "Only the person's own pick changes the default.");
+
+                after.setStateInformation(darkSession.getData(), static_cast<int>(darkSession.getSize()));
+                expect(after.isDarkMode(), "A saved session restores its own theme over the default.");
+            }
+
+            emitTestIO("Settings file: " + settingsFile.loadFileAsString().replace("\n", " "));
+            KronosAudioProcessor::setMachineSettingsFileForTests({});
+            settingsFile.deleteFile();
         }
     }
 };
@@ -2578,6 +2683,58 @@ private:
             auto* sheet = editor->getOpenSheet();
             sheet->onClose();
             expect(!sheet->isEnabled(), "A sheet that is closing must not take input.");
+        }
+
+        scenario("A click outside a sheet closes it, and the backup name is kept");
+        {
+            FakeClock clock(juce::Time(2026, 2, 28, 12, 0, 0, 0, true));
+            KronosAudioProcessor processor([&clock]() { return clock.now(); });
+            std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditor());
+            auto* editor = dynamic_cast<KronosAudioProcessorEditor*>(base.get());
+            using Sheet = KronosAudioProcessorEditor::Sheet;
+
+            const auto nameField = [&]() -> juce::TextEditor*
+            {
+                if (auto* sheet = editor->getOpenSheet())
+                    for (auto* child : sheet->getChildren())
+                        if (auto* field = dynamic_cast<juce::TextEditor*>(child))
+                            return field;
+                return nullptr;
+            };
+
+            // A press on the dimmed area around the sheet, as the host delivers it
+            const auto clickOutside = [&]
+            {
+                auto* host = editor->getOpenSheet()->findParentComponentOfClass<KronosSheetHost>();
+                const juce::Point<float> corner(2.0f, 2.0f);
+                const auto now = juce::Time::getCurrentTime();
+                host->mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), corner, {},
+                                                 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, host, host, now, corner, now, 1, false));
+            };
+
+            editor->openSheet(Sheet::backup, false);
+            auto* field = nameField();
+            expect(field != nullptr && field->getText() == "MY PROJECT", "A first backup starts from the default name.");
+            field->setText("ALBUM MIX", juce::dontSendNotification);
+            field->onTextChange();
+
+            const auto wasTracking = processor.isTracking();
+            auto* backup = editor->getOpenSheet();
+            clickOutside();
+            expect(!backup->isEnabled(), "A click outside closes the backup sheet.");
+            expect(processor.isTracking() == wasTracking, "The closing click does nothing else.");
+
+            editor->openSheet(Sheet::backup, false);
+            field = nameField();
+            expect(field != nullptr && field->getText() == "ALBUM MIX", "Reopened, the sheet still has the typed name.");
+
+            for (auto kind : { Sheet::restore, Sheet::about })
+            {
+                editor->openSheet(kind, false);
+                auto* sheet = editor->getOpenSheet();
+                clickOutside();
+                expect(!sheet->isEnabled(), "A click outside closes every sheet.");
+            }
         }
 
         scenario("The header stays still when tracking changes");

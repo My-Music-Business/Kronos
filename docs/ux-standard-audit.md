@@ -19,6 +19,30 @@ settings, and the audio passes through untouched.
 So these sections do not apply: 1 (knobs and drags, apart from typing in 1.3), 5 (presets and A/B), 6.4
 (compact view), 7.2 (GPU) and 10.1 to 10.2 (bypass and output protection).
 
+## Jacob's rulings, December 14, 2026
+
+His words, answering the calls below: "Clicking outside a sheet closes it. No undo. New instances should
+remember theme. Yes check for updates. Remove GPL references from the entire repo to prepare for
+forthcoming release."
+
+- **Sheets (gap 4): built.** A click on the dimmed area closes any sheet and does nothing else. The backup
+  sheet keeps the typed name while the plugin is loaded, so closing it loses nothing.
+- **Undo (gap 5): Kronos's departure from 4.1 and 4.2.** No undo. Cmd-Z and Ctrl-Z stay with the host.
+  Restore keeps asking first (4.4).
+- **Theme (gap 9): built.** Choosing a theme with its button makes it the one new instances start in, kept in
+  `Application Support/Jack.Lion/Kronos/settings.xml` (macOS) or `AppData\Jack.Lion\Kronos\settings.xml`
+  (Windows). A saved session still restores its own theme.
+- **Update notices (gap 10): yes.** Kronos checks for updates although it has no activation; the standard's
+  12.1 now says so for Kronos. It needs its look drawn on a canvas first, a public key to check the portal's
+  signed answer, and the portal's route to answer for Kronos (Codex's MUS-157). Not built.
+- **Tests.** Both rulings have embedded tests (the theme default with a temporary settings file; a click
+  outside each sheet, and the backup name surviving it). All tests pass in the Standalone test app; the
+  JUCE focus assertion they print also appears, seven times, on untouched `main`.
+- **GPL: removed.** `LICENSE`, the README's License section, and "GPL v3 ·" in the About footer and the
+  redesign prototype are gone (`7f2aebf`). Earlier commits and any copies already given out keep their GPL
+  terms. Kronos builds on JUCE 7.0.12 with the splash screen off; without GPL, its JUCE licence terms apply
+  instead, so check them before the release (QUIVER is on JUCE 8.0.15).
+
 ## Gaps
 
 In rough order of value. "Look" means the change shows on screen, so it is drawn and approved on a canvas
@@ -35,12 +59,12 @@ before any native work.
    cross-fades, sheets slide and the header animates while counting. `motionEnabled` exists but only the snapshot tool sets
    it. The standard wants the system's Reduce motion setting followed from the start, plus a control. Look: a
    menu item.
-4. **A click outside a sheet does nothing (2.1).** Deliberate: `KronosSheetHost::mouseDown` says the scrim
+4. **Done (Jacob's ruling): a click outside closes a sheet.** Was: **A click outside a sheet does nothing (2.1).** Deliberate: `KronosSheetHost::mouseDown` says the scrim
    "does not dismiss it, so a stray click cannot throw away a half-typed backup name". Rule 2.1 is Jacob's own
    (December 13). Two ways to meet both: keep the backup name as a draft so a click outside can close every
    sheet (QUIVER's report sheet keeps its draft the same way), or record this as Kronos's departure, with the
    reason. Jacob's call.
-5. **No undo (4.1, 4.2).** The edits are Start/Pause, theme, sort, mode and Restore. Restore already asks
+5. **Settled (Jacob's ruling): no undo, a recorded departure.** Was: **No undo (4.1, 4.2).** The edits are Start/Pause, theme, sort, mode and Restore. Restore already asks
    first, with Keep focused (4.4 met). With no undo, Cmd-Z and Ctrl-Z go to the host, which undoes the host's
    own last step. The options: record a departure (nothing in Kronos is worth undoing, and Restore asks), or
    add Undo for Restore only. Jacob's call.
@@ -48,12 +72,12 @@ before any native work.
    On the beta branch. No new look beyond one line of text in the existing About sheet.
 7. **The version needs a bump at the next release.** `main` still reads 2.0.0, though Auto mode came after
    the 2.0.0 bump, so About cannot tell the two builds apart (8.2).
-8. **The keys are not in the manual (3.5).** Tab moves through the controls, Space or Return presses one,
+8. **Done: the manual's Tips now name the keys.** Was: **The keys are not in the manual (3.5).** Tab moves through the controls, Space or Return presses one,
    Escape closes the menu or a sheet. The manual names none of them. Text only.
-9. **New instances always start dark, Recent and Manual (7.1).** Kronos has session settings only (saved with
+9. **Done for the theme (Jacob's ruling); sort and mode still start Recent and Manual.** Was: **New instances always start dark, Recent and Manual (7.1).** Kronos has session settings only (saved with
    the project, never automated, as 7.1 wants) and no machine defaults. Someone who works in the light theme
    switches it in every new project. Optional; it needs a place in the menu. Jacob's call.
-10. **Update notices (12) cannot apply as written.** Rule 12.1 limits checks to activated copies, and Kronos
+10. **Settled (Jacob's ruling): Kronos checks; 12.1 amended. Not built.** Was: **Update notices (12) cannot apply as written.** Rule 12.1 limits checks to activated copies, and Kronos
     has no activation. A free plugin would need Jacob to extend the rule first.
 11. **The beta build is unmerged (11).** `claude/kronos-beta-feedback` is local only. The repo is public, so
     pushing it needs Jacob's OK.
