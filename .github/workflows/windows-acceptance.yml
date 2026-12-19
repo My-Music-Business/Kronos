@@ -4,11 +4,11 @@ on:
   push:
     branches:
       - codex/kronos-windows-ci
-      - codex/kronos-gpl-beta
+      - claude/kronos-2.1-beta
   workflow_dispatch:
     inputs:
       retain_beta_artifacts:
-        description: Retain the installer and matching source archive on GitHub
+        description: Retain the installer and its checksum on GitHub
         type: boolean
         default: false
 
@@ -87,19 +87,23 @@ jobs:
             if ($remove.ExitCode -ne 0) { throw "Uninstall failed: $($remove.ExitCode)" }
           }
           if ((Test-Path (Join-Path $app 'Kronos.exe')) -or (Test-Path $plugin)) { throw 'Kronos binaries remain after uninstall' }
-      - name: Pair the tested installer with its corresponding source
+      - name: Record the installer checksum
         run: |
-          ./scripts/release/windows-gpl-beta-bundle.ps1 `
-            -Installer (Join-Path $env:RUNNER_TEMP 'kronos-installer\Kronos-2.0.0-setup.exe') `
-            -JuceRoot (Join-Path $env:RUNNER_TEMP 'juce-7.0.12\JUCE') `
-            -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-gpl-beta')
-      - name: Retain the installer, source archive, and checksums together
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'kronos-beta'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $installer = Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'kronos-installer') -Filter 'Kronos-*-setup.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Installer missing' }
+          Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $out 'Kronos-Windows-x64-setup.exe')
+          $hash = (Get-FileHash -LiteralPath (Join-Path $out 'Kronos-Windows-x64-setup.exe')).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Value "$hash  Kronos-Windows-x64-setup.exe" -NoNewline
+          Write-Host "Installer SHA-256: $hash"
+      - name: Retain the installer and its checksum
         if: github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: kronos-windows-x64-gpl-beta
+          name: kronos-windows-x64-beta
           path: |
-            ${{ runner.temp }}/kronos-gpl-beta/Kronos-Windows-x64-setup.exe
-            ${{ runner.temp }}/kronos-gpl-beta/Kronos-Windows-x64-corresponding-source.zip
-            ${{ runner.temp }}/kronos-gpl-beta/kronos-windows-beta.json
+            ${{ runner.temp }}/kronos-beta/Kronos-Windows-x64-setup.exe
+            ${{ runner.temp }}/kronos-beta/SHA256SUMS.txt
           if-no-files-found: error

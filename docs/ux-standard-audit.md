@@ -21,9 +21,8 @@ So these sections do not apply: 1 (knobs and drags, apart from typing in 1.3), 5
 
 ## Jacob's rulings, December 14, 2026
 
-His words, answering the calls below: "Clicking outside a sheet closes it. No undo. New instances should
-remember theme. Yes check for updates. Remove GPL references from the entire repo to prepare for
-forthcoming release."
+His rulings, answering the calls below: a click outside closes a sheet; no undo; new instances
+remember the theme; Kronos checks for updates; and the old licence references go before the next release.
 
 - **Sheets (gap 4): built.** A click on the dimmed area closes any sheet and does nothing else. The backup
   sheet keeps the typed name while the plugin is loaded, so closing it loses nothing.
@@ -38,10 +37,9 @@ forthcoming release."
 - **Tests.** Both rulings have embedded tests (the theme default with a temporary settings file; a click
   outside each sheet, and the backup name surviving it). All tests pass in the Standalone test app; the
   JUCE focus assertion they print also appears, seven times, on untouched `main`.
-- **GPL: removed.** `LICENSE`, the README's License section, and "GPL v3 ·" in the About footer and the
-  redesign prototype are gone (`7f2aebf`). Earlier commits and any copies already given out keep their GPL
-  terms. Kronos builds on JUCE 7.0.12 with the splash screen off; without GPL, its JUCE licence terms apply
-  instead, so check them before the release (QUIVER is on JUCE 8.0.15).
+- **Old licence: removed.** The licence file, the README's License section and the licence line in the About
+  footer and the redesign prototype are gone (`7f2aebf`). Kronos moved to JUCE 8.0.15, as QUIVER uses, on
+  Jacob's choice (December 18, 2026).
 
 ## Gaps
 
