@@ -61,7 +61,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
         refreshNow();
     };
 
-    header.themeButton.onActivated = [this] { audioProcessor.setDarkMode(!audioProcessor.isDarkMode()); };
+    header.themeButton.onActivated = [this] { audioProcessor.chooseDarkMode(!audioProcessor.isDarkMode()); };
     header.menuButton.onActivated = [this] { setMenuOpen(!menu.isVisible()); };
 
     using TrackingMode = KronosAudioProcessor::TrackingMode;

@@ -84,8 +84,15 @@ public:
 
     bool isDarkMode() const;
     void setDarkMode(bool shouldBeDark);
+    // The person's own pick: applies it and makes it the theme new instances start in
+    void chooseDarkMode(bool shouldBeDark);
+    static void setMachineSettingsFileForTests(const juce::File& settingsFile);
 
     std::function<void()> onStateLoaded;
+
+    // The backup sheet's typed name, kept while the plugin is loaded so that closing the
+    // sheet loses nothing. Never saved with the session.
+    juce::String backupNameDraft;
 
     bool isSuspended() const;
 

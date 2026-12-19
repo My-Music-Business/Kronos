@@ -558,8 +558,10 @@ bool KronosSheetHost::keyPressed(const juce::KeyPress& key)
 
 void KronosSheetHost::mouseDown(const juce::MouseEvent&)
 {
-    // The scrim blocks the window beneath the sheet but does not dismiss it,
-    // so a stray click cannot throw away a half-typed backup name.
+    // A click outside the sheet closes it and does nothing else (plugin UX standard 2.1, 2.2).
+    // Nothing is lost: the backup sheet keeps its typed name as a draft.
+    if (currentSheet != nullptr && !closing)
+        close();
 }
 
 KronosSheetHost::Frame::Frame(KronosSheetHost& owner) : host(owner)
