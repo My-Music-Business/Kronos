@@ -118,6 +118,125 @@ void rememberDarkMode(bool isDark)
 }
 }
 
+// The licence (2.1.0): Kronos counts time only once a key from the Jack.Lion Library has been
+// verified on this computer (Jacob, December 18, 2026: "ensure activation keys are mandatory for
+// use"). The verified key and its end date live in the machine settings file, shared by every
+// instance and format. Release builds have no way to bypass it; test builds set it directly.
+namespace kronos::licence
+{
+using Record = KronosAudioProcessor::LicenceRecord;
+
+juce::CriticalSection& lock()
+{
+    static juce::CriticalSection l;
+    return l;
+}
+
+Record& cached()
+{
+    static Record r;
+    return r;
+}
+
+juce::int64& loadedAt()
+{
+    static juce::int64 t = 0;
+    return t;
+}
+
+#if JUCE_UNIT_TESTS
+std::optional<bool>& overrideForTests()
+{
+    static std::optional<bool> o;
+    return o;
+}
+#endif
+
+// A record is believed only with a sane end date: no more than 400 days past its last check
+bool plausible(const Record& r)
+{
+    return r.key.startsWith("KRONOS-") && r.key.length() <= 128 && r.expiresAt > 0 && r.checkedAt > 0
+        && r.expiresAt <= r.checkedAt + juce::int64(400) * 24 * 60 * 60 * 1000;
+}
+
+Record read()
+{
+    const juce::ScopedLock sl(lock());
+    const auto now = juce::Time::currentTimeMillis();
+
+    // Re-read now and then, so a key entered in another process (or removed there) is seen
+    if (loadedAt() == 0 || now - loadedAt() > 5000 || now < loadedAt())
+    {
+        Record r;
+
+        if (machine::available())
+        {
+            juce::PropertiesFile settings(machine::file(), machine::options());
+            r.key = settings.getValue("licenceKey");
+            r.expiresAt = settings.getValue("licenceExpiresAt").getLargeIntValue();
+            r.checkedAt = settings.getValue("licenceCheckedAt").getLargeIntValue();
+        }
+
+        cached() = plausible(r) ? r : Record {};
+        loadedAt() = now;
+    }
+
+    return cached();
+}
+
+void write(const Record& r)
+{
+    const juce::ScopedLock sl(lock());
+    cached() = plausible(r) ? r : Record {};
+    loadedAt() = juce::Time::currentTimeMillis();
+
+    if (!machine::available())
+        return;
+
+    juce::PropertiesFile settings(machine::file(), machine::options());
+
+    if (cached().key.isEmpty())
+    {
+        settings.removeValue("licenceKey");
+        settings.removeValue("licenceExpiresAt");
+        settings.removeValue("licenceCheckedAt");
+    }
+    else
+    {
+        settings.setValue("licenceKey", r.key);
+        settings.setValue("licenceExpiresAt", juce::String(r.expiresAt));
+        settings.setValue("licenceCheckedAt", juce::String(r.checkedAt));
+    }
+
+    settings.saveIfNeeded();
+}
+
+bool isActive()
+{
+   #if JUCE_UNIT_TESTS
+    if (overrideForTests().has_value())
+        return *overrideForTests();
+   #endif
+
+    const auto r = read();
+    return r.key.isNotEmpty() && r.expiresAt > juce::Time::currentTimeMillis();
+}
+}
+
+bool KronosAudioProcessor::isLicensed() { return kronos::licence::isActive(); }
+KronosAudioProcessor::LicenceRecord KronosAudioProcessor::getLicence() { return kronos::licence::read(); }
+void KronosAudioProcessor::saveLicence(const LicenceRecord& record) { kronos::licence::write(record); }
+void KronosAudioProcessor::removeLicence() { kronos::licence::write({}); }
+
+#if JUCE_UNIT_TESTS
+void KronosAudioProcessor::setLicensedForTests(std::optional<bool> licensed)
+{
+    const juce::ScopedLock sl(kronos::licence::lock());
+    kronos::licence::overrideForTests() = licensed;
+    kronos::licence::loadedAt() = 0;
+}
+#endif
+
 void KronosAudioProcessor::setMachineSettingsFileForTests(const juce::File& settingsFile)
 {
     kronos::machine::testFile() = settingsFile;
@@ -243,6 +362,13 @@ KronosAudioProcessor::~KronosAudioProcessor()
 
 void KronosAudioProcessor::startTracking()
 {
+    // Without a licence nothing starts; a new instance starts by itself once one is entered
+    if (!isLicensed())
+    {
+        startWhenLicensed = !isTracking();
+        return;
+    }
+
     if (!isTracking())  // Use the accessor method
     {
         {
@@ -640,6 +766,12 @@ bool KronosAudioProcessor::applyState(const void* data, int sizeInBytes, bool re
             if (year == 0 || !juce::isPositiveAndBelow(month, 12) || day < 1 || day > 31)
                 continue;
 
+            // Days past the end of the month are refused here: JUCE would roll them into the next month
+            constexpr int daysInMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+            const auto leapYear = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+            if (day > daysInMonth[month] + (month == 1 && leapYear ? 1 : 0))
+                continue;
+
             const juce::Time date(year, month, day, 12, 0, 0, 0, true);
             // A failed local-time conversion returns -1 second. Some Windows
             // CRT date functions terminate the process on that timestamp.
@@ -690,9 +822,22 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
     return new KronosAudioProcessor();
 }
 
+void KronosAudioProcessor::applyLicence()
+{
+    if (isLicensed() && startWhenLicensed)
+    {
+        startWhenLicensed = false;
+        startTracking();
+    }
+}
+
 void KronosAudioProcessor::timerCallback()
 {
-    const auto userIsActive = isUserActive();
+    applyLicence();
+    const auto licensed = isLicensed();
+
+    // An unlicensed Kronos counts nothing, as if no one were working
+    const auto userIsActive = licensed && isUserActive();
 
     {
         const juce::ScopedLock lock(trackingLock);
@@ -944,7 +1089,7 @@ void KronosAudioProcessor::setTrackingMode(TrackingMode mode)
 
 bool KronosAudioProcessor::isCounting() const
 {
-    if (! isTracking())
+    if (! isTracking() || ! isLicensed())
         return false;
 
     if (getTrackingMode() == TrackingMode::Manual)
@@ -1670,6 +1815,89 @@ public:
             emitTestIO("Settings file: " + settingsFile.loadFileAsString().replace("\n", " "));
             KronosAudioProcessor::setMachineSettingsFileForTests({});
             settingsFile.deleteFile();
+        }
+
+        emitEmbeddedTestLog("[TEST] Without a licence nothing is counted, and a waiting instance starts once one arrives");
+        beginTest("Without a licence nothing is counted, and a waiting instance starts once one arrives");
+        {
+            KronosAudioProcessor::setLicensedForTests(false);
+            FakeClock clock(juce::Time(2026, 11, 18, 20, 0, 0, 0, true));
+            KronosAudioProcessor processor([&clock]() { return clock.now(); });
+
+            processor.startTracking(); // what a new instance does when it opens
+            expect(!processor.isTracking(), "Unlicensed, Start does nothing.");
+
+            const auto tick = [&](int seconds)
+            {
+                for (int i = 0; i < seconds; ++i)
+                {
+                    clock.advanceSeconds(1);
+                    processor.timerCallback();
+                }
+            };
+
+            tick(5);
+            expectEquals(processor.getTotalTimeInSeconds(), juce::int64(0), "Unlicensed, nothing is counted.");
+
+            processor.setTracking(true); // a restored session, or the host, can still set the parameter
+            tick(5);
+            expect(!processor.isCounting(), "Tracking set from outside still counts nothing without a licence.");
+            expectEquals(processor.getTotalTimeInSeconds(), juce::int64(0), "Still nothing is counted.");
+            processor.setTracking(false);
+
+            KronosAudioProcessor::setLicensedForTests(true);
+            tick(1);
+            expect(processor.isTracking(), "Once licensed, the waiting instance starts by itself.");
+            tick(3);
+            const auto counted = processor.getTotalTimeInSeconds();
+            expect(counted >= 3 && counted <= 4, "Licensed, time counts: " + juce::String(counted));
+
+            KronosAudioProcessor::setLicensedForTests(false);
+            tick(1); // the lapse is noticed on the next tick, so at most one more second is counted
+            expect(!processor.isCounting(), "A lapsed licence stops the count.");
+            const auto atLapse = processor.getTotalTimeInSeconds();
+            expect(atLapse >= counted && atLapse <= counted + 1, "Counted time is kept when the licence lapses.");
+            tick(3);
+            expectEquals(processor.getTotalTimeInSeconds(), atLapse, "Nothing more is counted after the lapse.");
+            KronosAudioProcessor::setLicensedForTests(true);
+        }
+
+        emitEmbeddedTestLog("[TEST] The licence lives in the machine settings file, and only a sane record unlocks");
+        beginTest("The licence lives in the machine settings file, and only a sane record unlocks");
+        {
+            constexpr juce::int64 day = juce::int64(24) * 60 * 60 * 1000;
+            const auto settingsFile = juce::File::createTempFile("kronos-licence.xml");
+            KronosAudioProcessor::setMachineSettingsFileForTests(settingsFile);
+            KronosAudioProcessor::setLicensedForTests(std::nullopt); // use the stored record
+            const auto now = juce::Time::currentTimeMillis();
+            const auto key = juce::String("KRONOS-") + juce::String::repeatedString("a", 32);
+
+            expect(!KronosAudioProcessor::isLicensed(), "With no record, Kronos is locked.");
+
+            KronosAudioProcessor::saveLicence({ key, now + 10 * day, now });
+            expect(KronosAudioProcessor::isLicensed(), "A saved licence unlocks.");
+            expect(settingsFile.loadFileAsString().contains("licenceKey"), "It is written to the settings file.");
+
+            KronosAudioProcessor::setLicensedForTests(std::nullopt); // forces a fresh read
+            expect(KronosAudioProcessor::isLicensed(), "It is read back from the file.");
+
+            KronosAudioProcessor::saveLicence({ key, now - 1000, now - 2 * day });
+            expect(!KronosAudioProcessor::isLicensed(), "A licence past its end date locks.");
+
+            KronosAudioProcessor::saveLicence({ key, now + 500 * day, now });
+            expect(!KronosAudioProcessor::isLicensed(), "An end date far beyond the last check is not believed.");
+
+            KronosAudioProcessor::saveLicence({ "QVR-" + juce::String::repeatedString("a", 32), now + day, now });
+            expect(!KronosAudioProcessor::isLicensed(), "A key for another product does not unlock Kronos.");
+
+            KronosAudioProcessor::saveLicence({ key, now + day, now });
+            KronosAudioProcessor::removeLicence();
+            expect(!KronosAudioProcessor::isLicensed(), "Removing the licence locks again.");
+            expect(!settingsFile.loadFileAsString().contains("licenceKey"), "Removing clears the file.");
+
+            KronosAudioProcessor::setMachineSettingsFileForTests({});
+            settingsFile.deleteFile();
+            KronosAudioProcessor::setLicensedForTests(true);
         }
     }
 };
@@ -2719,6 +2947,24 @@ private:
             expect(!sheet->isEnabled(), "A sheet that is closing must not take input.");
         }
 
+        scenario("Without a licence, Start opens Activate Kronos and nothing starts");
+        {
+            KronosAudioProcessor::setLicensedForTests(false);
+            FakeClock clock(juce::Time(2026, 11, 18, 20, 0, 0, 0, true));
+            KronosAudioProcessor processor([&clock]() { return clock.now(); });
+            std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditor());
+            auto* editor = dynamic_cast<KronosAudioProcessorEditor*>(base.get());
+            editor->refreshNow();
+
+            if (auto* play = dynamic_cast<KronosButton*>(&editor->getControl(KronosAudioProcessorEditor::Control::play)))
+                play->onActivated();
+
+            auto* sheet = editor->getOpenSheet();
+            expect(sheet != nullptr && sheet->getSheetTitle() == "Activate Kronos", "Start should open Activate Kronos.");
+            expect(!processor.isTracking(), "Start must not start tracking without a licence.");
+            KronosAudioProcessor::setLicensedForTests(true);
+        }
+
         scenario("A click outside a sheet closes it, and the backup name is kept");
         {
             FakeClock clock(juce::Time(2026, 2, 28, 12, 0, 0, 0, true));
@@ -2979,6 +3225,34 @@ private:
 
         editor->openSheet(Sheet::about, false);
         capture("about");
+
+        // The licence sheet, activated and not (the settings file stays in the snapshot folder)
+        {
+            const auto licenceFile = juce::File(folder).getChildFile("snapshot-settings.xml");
+            licenceFile.deleteFile();
+            KronosAudioProcessor::setMachineSettingsFileForTests(licenceFile);
+            KronosAudioProcessor::setLicensedForTests(std::nullopt);
+            const auto now = juce::Time::currentTimeMillis();
+            KronosAudioProcessor::saveLicence({ "KRONOS-" + juce::String::repeatedString("a", 32),
+                                                now + juce::int64(60) * 24 * 60 * 60 * 1000, now });
+            editor->refreshNow();
+            editor->openSheet(Sheet::activation, false);
+            capture("licence");
+
+            KronosAudioProcessor::removeLicence();
+            editor->refreshNow();
+            editor->openSheet(Sheet::activation, false);
+            capture("activate");
+
+            KronosAudioProcessor::setMachineSettingsFileForTests({});
+            KronosAudioProcessor::setLicensedForTests(true);
+            editor->refreshNow();
+        }
+
+       #if KRONOS_BETA_DIAGNOSTICS
+        editor->openSheet(Sheet::report, false);
+        capture("report");
+       #endif
 
         std::unique_ptr<juce::AudioProcessorEditor> pausedBase(nullptr);
         base.reset();
@@ -3464,6 +3738,7 @@ int KronosAudioProcessor::runEmbeddedTests()
 {
 #if JUCE_UNIT_TESTS
     gEmbeddedTestsRunning = true;
+    setLicensedForTests(true); // tests about the licence set it themselves
 
     const auto logPath = juce::SystemStats::getEnvironmentVariable("KRONOS_TEST_LOG_FILE", {});
     const juce::File logFile(logPath);

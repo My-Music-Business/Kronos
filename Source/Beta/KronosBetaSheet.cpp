@@ -185,7 +185,7 @@ void ReportSheet::chooseExport()
 void ReportSheet::resized()
 {
     const auto segment = KLF::font (KLF::Face::monoRegular, 10.0f, 0.14f);
-    const auto widthOf = [&segment] (const char* label) { return juce::roundToInt (segment.getStringWidthFloat (label)) + 18; };
+    const auto widthOf = [&segment] (const char* label) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth(segment, label)) + 18; };
 
     auto kinds = juce::Rectangle<int> (1, 56, getWidth() - 2, 32);   // a pixel in, so the outline is inside the sheet
     bugButton.setBounds (kinds.removeFromLeft (widthOf ("BUG")));

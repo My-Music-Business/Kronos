@@ -56,6 +56,9 @@ public:
     // Brings the display up to date immediately rather than on the next tick.
     void refreshNow();
 
+    // The licence was entered, removed or rechecked
+    void licenceChanged();
+
 private:
     void timerCallback() override;
     void parameterChanged(const juce::String& parameterID, float newValue) override;
@@ -90,6 +93,8 @@ private:
     int ticksSinceRefresh = 0;
     bool wasTracking = false;
     bool wasCounting = false;
+    bool wasLicensed = false;
+    void recheckLicenceIfDue();
     bool motionEnabled = true;
     bool menuOpenedByKeyboard = false;
     juce::int64 lastSheetTotal = -1;

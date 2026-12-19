@@ -1,6 +1,6 @@
 # Kronos - DAW Time Tracking Plugin
 
-V2.0.0
+V2.1.0
 
 **Official release coming March 1st 2025!**
 
@@ -42,7 +42,7 @@ Kronos is a simple yet powerful time tracking plugin for your DAW. Keep track of
 
 ### Prerequisites
 
-- JUCE Framework v7.0.12
+- JUCE Framework v8.0.15
 - C++20 compatible compiler
 - Visual Studio 2022 (Windows) or Xcode (macOS)
 
@@ -54,13 +54,11 @@ Kronos is a simple yet powerful time tracking plugin for your DAW. Keep track of
 git clone https://github.com/jacklion710/kronos.git
 ```
 
-2. Download and install JUCE v7.0.12 from [JUCE&#39;s website](https://juce.com/get-juce/download)
+2. Put JUCE 8.0.15 in a folder named `juce-8.0.15` next to the repository (from the JUCE [releases](https://github.com/juce-framework/JUCE/releases/tag/8.0.15) page), and build its Projucer.
 
-**Note:** You may need to visit the JUCE github [releases](https://github.com/juce-framework/JUCE/releases) page to find the correct version.
-
-3. Open `Kronos.jucer` in Projucer
-4. Generate project files for your IDE
-5. Build the project in your IDE
+3. Generate the project files: `scripts/regenerate-projects.sh` on macOS, or open `Kronos.jucer` in the Projucer and save.
+   The tracked Visual Studio projects find JUCE through `$(KronosJuceModules)` in `Builds/VisualStudio2022/KronosJuce.props`.
+4. Build the project in your IDE
 
 ## Testing
 

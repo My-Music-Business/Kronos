@@ -24,6 +24,7 @@ public:
 
     void setTracking(bool isTracking, bool animate, bool playStartGlitch);
     void setIdle(bool isIdle);
+    void setLocked(bool isLocked);  // no licence yet: nothing counts
     bool isIdle() const { return idle; }
     void setDark(bool isDark);
     void setMenuOpen(bool isOpen);
@@ -38,7 +39,7 @@ public:
 private:
     void drawWordmark(juce::Graphics&);
 
-    bool tracking = false, idle = false;
+    bool tracking = false, idle = false, locked = false;
     double glintPhase = 0.0, ledPhase = 0.0;
     Tween glitch, statusBlend;
     juce::Rectangle<float> ruleArea, chipArea, wordmarkArea;

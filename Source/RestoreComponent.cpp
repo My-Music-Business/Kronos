@@ -373,7 +373,7 @@ void RestoreComponent::paintListBoxItem(int rowNumber, juce::Graphics& g,
     const auto totalText = backup.summary.isValid ? KronosArt::formatDuration(backup.summary.totalSeconds)
                                                   : juce::String("Unreadable");
     const auto totalFont = KLF::font(KLF::Face::monoRegular, 12.0f);
-    const auto totalWidth = totalFont.getStringWidthFloat(totalText) + 2.0f;
+    const auto totalWidth = juce::GlyphArrangement::getStringWidth(totalFont, totalText) + 2.0f;
     const auto textArea = bounds.withLeft(34.0f).withTrimmedRight(totalWidth + 24.0f);
 
     g.setColour(findColour(KLF::textColourId));

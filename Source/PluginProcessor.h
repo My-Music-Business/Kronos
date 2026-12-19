@@ -11,6 +11,7 @@
 #include <JuceHeader.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
+#include <optional>
 #include "Beta/KronosBetaNote.h"
 
 #define USE_DUMMY_DATES 0  // Set to 1 to use dummy dates, 0 for real dates
@@ -88,6 +89,24 @@ public:
     // The person's own pick: applies it and makes it the theme new instances start in
     void chooseDarkMode(bool shouldBeDark);
     static void setMachineSettingsFileForTests(const juce::File& settingsFile);
+
+    // The licence, shared by every instance on this computer (Source: PluginProcessor.cpp)
+    struct LicenceRecord
+    {
+        juce::String key;
+        juce::int64 expiresAt = 0;  // ms since 1970: the licence's end
+        juce::int64 checkedAt = 0;  // ms since 1970: the last time the server confirmed it
+    };
+
+    static bool isLicensed();
+    // Starts an instance that was waiting for a licence (the timer also does this each second)
+    void applyLicence();
+    static LicenceRecord getLicence();
+    static void saveLicence(const LicenceRecord& record);
+    static void removeLicence();
+   #if JUCE_UNIT_TESTS
+    static void setLicensedForTests(std::optional<bool> licensed);
+   #endif
 
     std::function<void()> onStateLoaded;
 
@@ -174,6 +193,7 @@ private:
     mutable juce::CriticalSection trackingLock;
     bool isAccumulating = false;
     bool waitingForActivity = false;
+    bool startWhenLicensed = false;
     juce::int64 carriedMilliseconds = 0;
     juce::int64 runStartTotalSeconds = 0;
     std::atomic<juce::uint32> stateRevision { 0 };

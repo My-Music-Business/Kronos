@@ -31,10 +31,10 @@ jobs:
       - name: Build and test the x64 installer
         run: |
           $ErrorActionPreference = 'Stop'
-          $archive = Join-Path $env:RUNNER_TEMP 'juce-7.0.12-windows.zip'
-          $juceDir = Join-Path $env:RUNNER_TEMP 'juce-7.0.12'
-          $sha256 = '3c1edf483eebd013e017cc41d0b11f2f7db39b10f9a55fa6a164efd8aaf91f55'
-          Invoke-WebRequest 'https://github.com/juce-framework/JUCE/releases/download/7.0.12/juce-7.0.12-windows.zip' -OutFile $archive
+          $archive = Join-Path $env:RUNNER_TEMP 'juce-8.0.15-windows.zip'
+          $juceDir = Join-Path $env:RUNNER_TEMP 'juce-8.0.15'
+          $sha256 = 'ad427e0f5bc4103eeeffc84eef24069654d3f3d849303d62c20043b0d86e2503'
+          Invoke-WebRequest 'https://github.com/juce-framework/JUCE/releases/download/8.0.15/juce-8.0.15-windows.zip' -OutFile $archive
           if ((Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant() -cne $sha256) {
             throw 'JUCE archive checksum mismatch'
           }
@@ -62,12 +62,17 @@ jobs:
           $msbuild = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
           if (-not $msbuild) { throw 'Visual Studio 2022 MSBuild not found' }
           $env:PATH = (Split-Path -Parent $msbuild) + ';' + $env:PATH
-          & ./scripts/release/windows-cut-release.ps1 -Version 2.0.0 -Platform x64 -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-installer')
+          [xml]$reviewed = Get-Content -LiteralPath $projectFile -Raw
+          $version = $reviewed.JUCERPROJECT.version
+          "KRONOS_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # The beta testers' build: report sheet and log (docs/beta-feedback.md)
+          $env:CL = '/DKRONOS_BETA_DIAGNOSTICS=1 /DKRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1 /DKRONOS_BETA_FEEDBACK_API_HOST=t00wywm2tl.execute-api.us-east-1.amazonaws.com'
+          & ./scripts/release/windows-cut-release.ps1 -Version $version -Platform x64 -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-installer')
           if ($LASTEXITCODE -ne 0) { throw 'Kronos release build failed' }
       - name: Verify clean install, packaged guide, and uninstall
         run: |
           $ErrorActionPreference = 'Stop'
-          $installer = Join-Path $env:RUNNER_TEMP 'kronos-installer\Kronos-2.0.0-setup.exe'
+          $installer = Join-Path $env:RUNNER_TEMP "kronos-installer\Kronos-$env:KRONOS_VERSION-setup.exe"
           $app = Join-Path $env:ProgramFiles 'Kronos'
           $plugin = Join-Path $env:CommonProgramFiles 'VST3\Kronos.vst3'
           if ((Test-Path $app) -or (Test-Path $plugin)) { throw 'Runner already has Kronos installed' }

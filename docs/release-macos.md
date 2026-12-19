@@ -120,8 +120,11 @@ Useful environment overrides for Xcode build runs:
 
 ## Notes specific to this repo
 
-- Exporter paths currently reference `/Users/jacobleone/Documents/JUCE`.
-- Make sure JUCE exists there (or update exporter paths and re-save project files).
+- Kronos builds with JUCE 8.0.15 from 2.1.0. The exporters read the modules from `../juce-8.0.15/modules`, a JUCE
+  checkout next to the repository; `scripts/regenerate-projects.sh` regenerates the Xcode and Visual Studio projects
+  with that JUCE's Projucer.
+- The JUCE 8 Xcode project signs every target in a build phase, so test builds pass `CODE_SIGN_IDENTITY=-`
+  (`scripts/run_tests_macos.sh` does).
 
 ## Update log
 

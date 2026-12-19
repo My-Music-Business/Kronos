@@ -11,7 +11,7 @@ constexpr double ringPeriod = 120.0, hexagramPeriod = 72.0, glintPeriod = 11.0, 
 
 float widthOf(const juce::Font& font, const juce::String& text)
 {
-    return font.getStringWidthFloat(text);
+    return juce::GlyphArrangement::getStringWidth(font, text);
 }
 
 juce::Path arc(float radius, double fraction)
@@ -105,6 +105,15 @@ void HeaderBar::setTracking(bool isTracking, bool animate, bool playStartGlitch)
     {
         glitch.jumpTo(0.0f);
         glitch.animateTo(1.0f, 340);
+    }
+}
+
+void HeaderBar::setLocked(bool isLocked)
+{
+    if (locked != isLocked)
+    {
+        locked = isLocked;
+        repaint(chipArea.getSmallestIntegerContainer());
     }
 }
 
@@ -238,7 +247,7 @@ void HeaderBar::paint(juce::Graphics& g)
     g.drawText("TRACKING", labelArea, juce::Justification::centred, false);
 
     g.setColour(muted.withMultipliedAlpha(1.0f - trackingAmount));
-    g.drawText(idle ? "IDLE" : "PAUSED", labelArea, juce::Justification::centred, false);
+    g.drawText(locked ? "LOCKED" : idle ? "IDLE" : "PAUSED", labelArea, juce::Justification::centred, false);
 }
 
 //==============================================================================
@@ -608,8 +617,8 @@ SessionsPanel::SessionsPanel(KronosAudioProcessor& processorToUse)
 void SessionsPanel::resized()
 {
     const auto font = KLF::font(KLF::Face::monoRegular, 10.0f, 0.14f);
-    const auto recentWidth = juce::roundToInt(font.getStringWidthFloat("RECENT")) + 22;
-    const auto longestWidth = juce::roundToInt(font.getStringWidthFloat("LONGEST")) + 22;
+    const auto recentWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, "RECENT")) + 22;
+    const auto longestWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, "LONGEST")) + 22;
 
     const auto right = getWidth() - 15;
     longestButton.setBounds(right - longestWidth, 3, longestWidth, 32);
@@ -635,7 +644,7 @@ void SessionsPanel::paint(juce::Graphics& g)
     g.setColour(findColour(KLF::faintColourId));
     g.setFont(KLF::font(KLF::Face::monoRegular, 10.0f, 0.12f));
     g.drawText(KronosArt::formatDays(daysLogged),
-               juce::Rectangle<float>(19.0f + titleFont.getStringWidthFloat("SESSIONS") + 10.0f, 1.0f, 120.0f, 38.0f),
+               juce::Rectangle<float>(19.0f + juce::GlyphArrangement::getStringWidth(titleFont, "SESSIONS") + 10.0f, 1.0f, 120.0f, 38.0f),
                juce::Justification::centredLeft, false);
 
     // The two segments share one outline
@@ -780,8 +789,8 @@ void MenuPanel::setAutoMode(bool isAuto)
 void MenuPanel::resized()
 {
     const auto font = KLF::font(KLF::Face::monoRegular, 10.0f, 0.14f);
-    const auto manualWidth = juce::roundToInt(font.getStringWidthFloat("MANUAL")) + 18;
-    const auto autoWidth = juce::roundToInt(font.getStringWidthFloat("AUTO")) + 18;
+    const auto manualWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, "MANUAL")) + 18;
+    const auto autoWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, "AUTO")) + 18;
 
     auto area = getLocalBounds().reduced(5);
 

@@ -129,7 +129,11 @@ try {
     $env:KRONOS_WINDOWS_AUTO_RELEASE = "0"
 
     foreach ($project in $projects) {
-        & $msbuild.Source (Join-Path $projectDir $project) "/m" $buildProperties
+        # JUCE 8 builds the VST3 manifest helper as a 32-bit tool; the VST3 build runs it from Win32\
+        $properties = if ($project -eq "Kronos_VST3ManifestHelper.vcxproj") {
+            "/p:Configuration=$Configuration;Platform=Win32;SolutionDir=$projectDir/"
+        } else { $buildProperties }
+        & $msbuild.Source (Join-Path $projectDir $project) "/m" $properties
         if ($LASTEXITCODE -ne 0) {
             throw "$project build failed with exit code $LASTEXITCODE"
         }

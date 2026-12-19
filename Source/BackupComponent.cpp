@@ -252,7 +252,7 @@ void BackupComponent::paint(juce::Graphics& g)
         const auto summary = KronosArt::formatDuration(audioProcessor.getTotalTimeInSeconds())
                            + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 "))
                            + KronosArt::formatDays(audioProcessor.getDaysLogged());
-        const auto summaryWidth = monoSmall.getStringWidthFloat(summary);
+        const auto summaryWidth = juce::GlyphArrangement::getStringWidth(monoSmall, summary);
         const juce::Rectangle<float> previewRow(0.0f, 152.0f, width, 14.0f);
 
         g.drawText(summary, previewRow, juce::Justification::centredRight, false);

@@ -41,6 +41,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     -configuration "${CONFIGURATION}" \
     GCC_PREPROCESSOR_DEFINITIONS='$(inherited) JUCE_UNIT_TESTS=1' \
     CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGN_IDENTITY=- \
     CODE_SIGNING_REQUIRED=NO \
     build >"${BUILD_LOG_FILE}"
 fi

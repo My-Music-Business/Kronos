@@ -21,94 +21,133 @@ namespace
 constexpr int baseWidth = 600, baseHeight = 450;
 constexpr int ambientFrameRate = 30, restingFrameRate = 1;
 constexpr auto kronosVerifyUrl = "https://t00wywm2tl.execute-api.us-east-1.amazonaws.com/v1/native/kronos/verify";
-std::atomic<juce::int64> verifiedKronosBetaUntil { 0 };
+constexpr auto libraryUrl = "https://plugins.jacklionaudio.com";
+constexpr juce::int64 dayMs = juce::int64(24) * 60 * 60 * 1000;
+std::atomic<bool> licenceCheckRunning { false };
 
 struct KronosVerification
 {
+    enum class Outcome { verified, rejected, unavailable };
+    Outcome outcome = Outcome::unavailable;
     juce::int64 expiresAt = 0;
     juce::String message;
 };
 
-KronosVerification verifyKronosBetaKey(const juce::String& code)
+bool looksLikeKronosKey(const juce::String& code)
 {
+    return code.length() == 39 && code.startsWith("KRONOS-")
+        && code.substring(7).containsOnly("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-");
+}
+
+// Asks the Plugins service whether this key is a current Kronos licence. Runs off the message thread.
+KronosVerification verifyKronosKey(const juce::String& code)
+{
+    using Outcome = KronosVerification::Outcome;
     juce::var body(new juce::DynamicObject());
     body.getDynamicObject()->setProperty("key", code);
     int status = 0;
     const auto options = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inPostData)
                              .withHttpRequestCmd("POST")
                              .withExtraHeaders("Content-Type: application/json")
-                             .withConnectionTimeoutMs(4500)
+                             .withConnectionTimeoutMs(6000)
                              .withNumRedirectsToFollow(0)
                              .withStatusCode(&status);
     auto response = juce::URL(kronosVerifyUrl).withPOSTData(juce::JSON::toString(body, true)).createInputStream(options);
+
     if (status == 403)
-        return { 0, "This beta key could not be verified. Check your Jack.Lion Library." };
+        return { Outcome::rejected, 0, "That key was not accepted. Check it in your Library at plugins.jacklionaudio.com." };
     if (!response || status != 200)
-        return { 0, "Verification is unavailable. You can try again later." };
+        return { Outcome::unavailable, 0, "Kronos could not reach the licence server. Check your connection and try again." };
 
     juce::MemoryOutputStream content;
     const auto length = content.writeFromInputStream(*response, 1025);
-    auto payload = juce::JSON::parse(content.toString());
+    const auto payload = juce::JSON::parse(content.toString());
     auto* data = payload.getDynamicObject();
-    if (length <= 0 || length > 1024 || data == nullptr || data->getProperties().size() != 3
+    const auto unexpected = KronosVerification { Outcome::unavailable, 0, "The licence server gave an answer Kronos did not expect. Try again later." };
+
+    if (length <= 0 || length > 1024 || data == nullptr
         || data->getProperty("product").toString() != "kronos"
         || data->getProperty("status").toString() != "verified")
-        return { 0, "Verification returned an unexpected response." };
+        return unexpected;
 
     const auto expiry = data->getProperty("expiresAt");
     const auto now = juce::Time::currentTimeMillis();
-    if (!expiry.isInt64() || static_cast<juce::int64>(expiry) <= now
-        || static_cast<juce::int64>(expiry) > now + 30 * juce::int64(24 * 60 * 60 * 1000))
-        return { 0, "Verification returned an unexpected expiry." };
-    return { static_cast<juce::int64>(expiry), "Official Kronos beta access verified." };
+    const auto expiresAt = expiry.isInt64() || expiry.isInt() ? static_cast<juce::int64>(expiry) : juce::int64(0);
+
+    if (expiresAt <= now || expiresAt > now + 400 * dayMs)
+        return unexpected;
+
+    return { Outcome::verified, expiresAt, {} };
 }
 
+// Activate Kronos, or see and remove the licence on this computer. Kronos counts nothing until a
+// key is accepted, so this sheet has no "later": closing it leaves Kronos locked.
 class ActivationSheet final : public KronosSheet
 {
 public:
-    ActivationSheet()
+    explicit ActivationSheet(std::function<void()> whenLicenceChanges)
+        : onLicenceChanged(std::move(whenLicenceChanges))
     {
         key.setName("Licence key");
         key.setTitle("Licence key");
-        key.setTextToShowWhenEmpty("Enter your key", juce::Colour(0xff929894));
+        key.setTextToShowWhenEmpty("KRONOS-...", juce::Colour(0xff929894));
         key.setInputRestrictions(128);
-        key.setPasswordCharacter(juce::juce_wchar(0x2022));
         key.onTextChange = [this]
         {
-            verify.setEnabled(!verifying && key.getText().isNotEmpty());
+            activate.setEnabled(!busy && key.getText().trim().isNotEmpty());
             message.setText({}, juce::dontSendNotification);
         };
-        key.onReturnKey = [this] { if (verify.isEnabled()) verifyKey(); };
+        key.onReturnKey = [this] { if (activate.isEnabled()) activateKey(); };
         key.onEscapeKey = [this] { cancelOrClose(); };
-        skip.onActivated = [this] { cancelOrClose(); };
-        verify.onActivated = [this] { verifyKey(); };
-        verify.setEnabled(false);
+        activate.onActivated = [this] { activateKey(); };
+        getKey.onActivated = [] { juce::URL(libraryUrl).launchInDefaultBrowser(); };
+        remove.onActivated = [this]
+        {
+            KronosAudioProcessor::removeLicence();
+            message.setText("Removed. Enter a key to use Kronos on this computer again.", juce::dontSendNotification);
+            showState();
+            if (onLicenceChanged)
+                onLicenceChanged();
+        };
+        done.onActivated = [this] { cancelOrClose(); };
+        activate.setEnabled(false);
         key.setExplicitFocusOrder(1);
-        verify.setExplicitFocusOrder(2);
-        skip.setExplicitFocusOrder(3);
-        message.setTitle("Activation status");
+        activate.setExplicitFocusOrder(2);
+        getKey.setExplicitFocusOrder(3);
+        message.setTitle("Licence status");
         message.setFont(KronosLookAndFeel::font(KronosLookAndFeel::Face::sansRegular, 13.0f));
-        addAndMakeVisible(key);
-        addAndMakeVisible(message);
-        addAndMakeVisible(skip);
-        addAndMakeVisible(verify);
-        if (verifiedKronosBetaUntil.load() > juce::Time::currentTimeMillis())
-            message.setText("Official Kronos beta access verified.", juce::dontSendNotification);
+
+        for (auto* c : std::initializer_list<juce::Component*> { &key, &message, &getKey, &activate, &remove, &done })
+            addChildComponent(c);
+
+        showState();
     }
 
     juce::String getKicker() const override { return "JACK.LION AUDIO"; }
-    juce::String getSheetTitle() const override { return "Activate Kronos"; }
-    int getPreferredHeight() const override { return 205; }
-    void focusDefaultControl() override { key.grabKeyboardFocus(); }
+    juce::String getSheetTitle() const override { return licensed ? "Kronos is activated" : "Activate Kronos"; }
+    int getPreferredHeight() const override { return licensed ? 160 : 205; }
+    void focusDefaultControl() override
+    {
+        if (licensed)
+            done.grabKeyboardFocus();
+        else
+            key.grabKeyboardFocus();
+    }
+
+    void parentHierarchyChanged() override { lookAndFeelChanged(); }
 
     void lookAndFeelChanged() override
     {
         using Theme = KronosLookAndFeel;
+        // A sheet that is detached or closing has no Kronos colours to read
+        if (!getLookAndFeel().isColourSpecified(Theme::textColourId))
+            return;
+
         key.setColour(juce::TextEditor::backgroundColourId, findColour(Theme::groundColourId));
         key.setColour(juce::TextEditor::textColourId, findColour(Theme::textColourId));
         key.setColour(juce::TextEditor::outlineColourId, findColour(Theme::lineColourId));
         key.setColour(juce::TextEditor::focusedOutlineColourId, findColour(Theme::accentColourId));
-        key.setFont(Theme::font(Theme::Face::monoRegular, 15.0f));
+        key.setFont(Theme::font(Theme::Face::monoRegular, 13.0f));
         message.setColour(juce::Label::textColourId, findColour(Theme::mutedColourId));
     }
 
@@ -118,64 +157,115 @@ public:
         g.setColour(findColour(Theme::textColourId));
         g.setFont(Theme::font(Theme::Face::sansBold, 23.0f));
         g.drawText(getSheetTitle(), 0, 0, getWidth(), 29, juce::Justification::centredLeft);
-        drawParagraph(g, "Enter the key from your Jack.Lion Library. You can also set it up later in the Kronos menu.",
-                      Theme::font(Theme::Face::sansRegular, 14.0f), findColour(Theme::mutedColourId),
+
+        const auto text = licensed
+            ? "This computer is activated for every project. Your licence runs until "
+                  + juce::Time(KronosAudioProcessor::getLicence().expiresAt).formatted("%e %B %Y").trim() + "."
+            : juce::String("Kronos needs a licence key before it counts time. Copy yours from your Library at plugins.jacklionaudio.com.");
+        drawParagraph(g, text, Theme::font(Theme::Face::sansRegular, 14.0f), findColour(Theme::mutedColourId),
                       { 0, 34, static_cast<float>(getWidth()), 45 });
-        g.setColour(findColour(Theme::mutedColourId));
-        g.setFont(Theme::font(Theme::Face::monoMedium, 10.0f, 0.12f));
-        g.drawText("LICENCE KEY", 0, 85, getWidth(), 17, juce::Justification::centredLeft);
+
+        if (!licensed)
+        {
+            g.setColour(findColour(Theme::mutedColourId));
+            g.setFont(Theme::font(Theme::Face::monoMedium, 10.0f, 0.12f));
+            g.drawText("LICENCE KEY", 0, 85, getWidth(), 17, juce::Justification::centredLeft);
+        }
     }
 
     void resized() override
     {
         key.setBounds(0, 105, getWidth(), 37);
-        message.setBounds(0, 145, getWidth(), 19);
+        message.setBounds(0, licensed ? 92 : 145, getWidth(), 19);
         auto actions = getLocalBounds().removeFromBottom(36);
-        verify.setBounds(actions.removeFromRight(116));
+        auto left = actions;
+        activate.setBounds(left.removeFromRight(116));
+        left.removeFromRight(8);
+        getKey.setBounds(left.removeFromRight(104));
+        done.setBounds(actions.removeFromRight(96));
         actions.removeFromRight(8);
-        skip.setBounds(actions.removeFromRight(92));
+        remove.setBounds(actions.removeFromRight(204));
     }
 
 private:
-    void verifyKey()
+    void showState()
+    {
+        licensed = KronosAudioProcessor::isLicensed();
+        key.setVisible(!licensed);
+        activate.setVisible(!licensed);
+        getKey.setVisible(!licensed);
+        remove.setVisible(licensed);
+        done.setVisible(licensed);
+        message.setVisible(true);
+        if (auto* host = findParentComponentOfClass<KronosSheetHost>())
+            host->resized(); // the activated sheet is shorter
+        resized();
+        repaint();
+    }
+
+    void activateKey()
     {
         auto code = key.getText().trim();
-        if (code.isEmpty() || verifying)
+        if (code.isEmpty() || busy)
             return;
 
-        verifying = true;
-        key.clear();
-        key.setEnabled(false);
-        verify.setEnabled(false);
-        message.setText("Checking your Kronos beta key…", juce::dontSendNotification);
-        auto safe = juce::Component::SafePointer<ActivationSheet>(this);
-        if (!juce::Thread::launch([safe, code = std::move(code)]
+        if (!looksLikeKronosKey(code))
         {
-            const auto result = verifyKronosBetaKey(code);
-            juce::MessageManager::callAsync([safe, result]
+            message.setText("Kronos keys start with KRONOS- and have 39 characters. Copy it from your Library.", juce::dontSendNotification);
+            return;
+        }
+
+        busy = true;
+        key.setEnabled(false);
+        activate.setEnabled(false);
+        message.setText(juce::String::fromUTF8("Checking your key\xe2\x80\xa6"), juce::dontSendNotification);
+        auto safe = juce::Component::SafePointer<ActivationSheet>(this);
+
+        if (!juce::Thread::launch([safe, code]
+        {
+            const auto result = verifyKronosKey(code);
+            juce::MessageManager::callAsync([safe, code, result]
             {
+                if (result.outcome == KronosVerification::Outcome::verified)
+                    KronosAudioProcessor::saveLicence({ code, result.expiresAt, juce::Time::currentTimeMillis() });
+
                 if (safe != nullptr)
-                    safe->finishVerification(result);
+                    safe->finishActivation(result);
             });
         }))
-            finishVerification({ 0, "Could not start verification. You can try again." });
+            finishActivation({ KronosVerification::Outcome::unavailable, 0, "Kronos could not start the check. Try again." });
     }
 
-    void finishVerification(const KronosVerification& result)
+    void finishActivation(const KronosVerification& result)
     {
-        verifying = false;
+        busy = false;
         key.setEnabled(true);
-        verify.setEnabled(key.getText().isNotEmpty());
-        if (result.expiresAt > 0)
-            verifiedKronosBetaUntil.store(result.expiresAt);
-        message.setText(result.message, juce::dontSendNotification);
+
+        if (result.outcome == KronosVerification::Outcome::verified)
+        {
+            key.clear();
+            message.setText("Activated. Kronos is ready to count.", juce::dontSendNotification);
+            showState();
+            done.grabKeyboardFocus();
+
+            if (onLicenceChanged)
+                onLicenceChanged();
+        }
+        else
+        {
+            activate.setEnabled(key.getText().trim().isNotEmpty());
+            message.setText(result.message, juce::dontSendNotification);
+        }
     }
 
-    bool verifying = false;
+    std::function<void()> onLicenceChanged;
+    bool licensed = false, busy = false;
     juce::TextEditor key;
     juce::Label message;
-    KronosButton skip { "Not now", KronosButton::Style::secondary };
-    KronosButton verify { "Verify key", KronosButton::Style::primary };
+    KronosButton getKey { "Get a key", KronosButton::Style::secondary };
+    KronosButton activate { "Activate", KronosButton::Style::primary };
+    KronosButton remove { "Remove from this computer", KronosButton::Style::secondary };
+    KronosButton done { "Done", KronosButton::Style::primary };
 };
 }
 
@@ -213,6 +303,13 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
 
     readout.dial.playButton.onActivated = [this]
     {
+        // Locked until activated: Start opens the licence sheet instead
+        if (!KronosAudioProcessor::isLicensed())
+        {
+            openSheet(Sheet::activation);
+            return;
+        }
+
         if (audioProcessor.isTracking())
             audioProcessor.stopTracking();
         else
@@ -295,6 +392,19 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
             });
         }
     }
+    if (!KronosAudioProcessor::isLicensed())
+    {
+        juce::MessageManager::callAsync([editor = juce::Component::SafePointer<KronosAudioProcessorEditor>(this)]
+        {
+            if (editor != nullptr && editor->getOpenSheet() == nullptr && !KronosAudioProcessor::isLicensed())
+                editor->openSheet(Sheet::activation, false);
+        });
+    }
+    else
+    {
+        recheckLicenceIfDue();
+    }
+
     lastTickTime = juce::Time::getMillisecondCounterHiRes();
     updateFrameRate();
     KRONOS_BETA_NOTE(audioProcessor, juce::String("editor opened, ") + (audioProcessor.isDarkMode() ? "dark" : "light") + " theme");
@@ -379,8 +489,9 @@ void KronosAudioProcessorEditor::timerCallback()
     {
         ticksSinceRefresh = 0;
 
-        // Auto mode goes idle and comes back without any parameter changing
-        if (audioProcessor.isCounting() != wasCounting)
+        // Auto mode goes idle and comes back without any parameter changing; a licence can
+        // arrive or lapse in another instance
+        if (audioProcessor.isCounting() != wasCounting || KronosAudioProcessor::isLicensed() != wasLicensed)
             refreshNow();
         else
             updateReadouts();
@@ -411,11 +522,50 @@ void KronosAudioProcessorEditor::updateReadouts()
     }
 }
 
+void KronosAudioProcessorEditor::licenceChanged()
+{
+    KRONOS_BETA_NOTE(audioProcessor, KronosAudioProcessor::isLicensed() ? "licence activated" : "licence removed");
+    audioProcessor.applyLicence();
+    refreshNow();
+}
+
+// At most once a day, when the window opens: a withdrawn key locks Kronos; no answer changes nothing
+void KronosAudioProcessorEditor::recheckLicenceIfDue()
+{
+    const auto record = KronosAudioProcessor::getLicence();
+
+    if (record.key.isEmpty() || juce::Time::currentTimeMillis() - record.checkedAt < dayMs
+        || licenceCheckRunning.exchange(true))
+        return;
+
+    auto safe = juce::Component::SafePointer<KronosAudioProcessorEditor>(this);
+
+    if (!juce::Thread::launch([safe, record]
+    {
+        const auto result = verifyKronosKey(record.key);
+        juce::MessageManager::callAsync([safe, record, result]
+        {
+            if (result.outcome == KronosVerification::Outcome::verified)
+                KronosAudioProcessor::saveLicence({ record.key, result.expiresAt, juce::Time::currentTimeMillis() });
+            else if (result.outcome == KronosVerification::Outcome::rejected)
+                KronosAudioProcessor::removeLicence();
+
+            licenceCheckRunning = false;
+
+            if (safe != nullptr)
+                safe->licenceChanged();
+        });
+    }))
+        licenceCheckRunning = false;
+}
+
 void KronosAudioProcessorEditor::refreshNow()
 {
     const auto tracking = audioProcessor.isTracking();
     const auto counting = audioProcessor.isCounting();
 
+    wasLicensed = KronosAudioProcessor::isLicensed();
+    header.setLocked(!wasLicensed);
     header.setIdle(tracking && !counting);
     header.setTracking(counting, motionEnabled && isShowing(), motionEnabled && tracking && !wasTracking);
     wasTracking = tracking;
@@ -456,8 +606,7 @@ void KronosAudioProcessorEditor::setMenuOpen(bool shouldBeOpen)
 
     if (shouldBeOpen)
     {
-        menu.activationItem.setButtonText(verifiedKronosBetaUntil.load() > juce::Time::currentTimeMillis()
-                                         ? "Kronos beta verified" : "Activate official copy");
+        menu.activationItem.setButtonText(KronosAudioProcessor::isLicensed() ? "Licence" : "Activate Kronos");
         menuDismiss.toFront(false);
         menu.toFront(false);
 
@@ -479,7 +628,13 @@ void KronosAudioProcessorEditor::openSheet(Sheet sheet, bool animate)
         case Sheet::backup:  sheetHost.open(std::make_unique<BackupComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::restore: sheetHost.open(std::make_unique<RestoreComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::about:   sheetHost.open(std::make_unique<AboutComponent>(), animate && motionEnabled); break;
-        case Sheet::activation: sheetHost.open(std::make_unique<ActivationSheet>(), animate && motionEnabled); break;
+        case Sheet::activation:
+            sheetHost.open(std::make_unique<ActivationSheet>([safe = juce::Component::SafePointer<KronosAudioProcessorEditor>(this)]
+            {
+                if (safe != nullptr)
+                    safe->licenceChanged();
+            }), animate && motionEnabled);
+            break;
        #if KRONOS_BETA_DIAGNOSTICS
         case Sheet::report:  sheetHost.open(std::make_unique<kronos::beta::ReportSheet>(audioProcessor.betaSession), animate && motionEnabled); break;
        #endif

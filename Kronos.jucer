@@ -5,19 +5,25 @@
               companyName="Jack.Lion" companyWebsite="https://jacklionaudio.com"
               companyEmail="jack.lion710@gmail.com" pluginFormats="buildAU,buildStandalone,buildVST3"
               pluginCode="KRNS" cppLanguageStandard="20" pluginVST3Category="Tools"
-              version="2.0.0">
+              version="2.1.0">
   <MAINGROUP id="BaOmXI" name="Kronos">
     <GROUP id="{95DFCBFD-71F4-784F-99EE-B168B870A2CB}" name="Assets">
       <FILE id="QrDnb8" name="AboutComponent.cpp" compile="1" resource="0"
             file="Source/AboutComponent.cpp"/>
       <FILE id="fG5Gxt" name="AboutComponent.h" compile="0" resource="0"
             file="Source/AboutComponent.h"/>
-      <FILE id="k1Fnt1" name="SourceSans3-Regular.ttf" compile="0" resource="1" file="Resources/fonts/SourceSans3-Regular.ttf"/>
-      <FILE id="k1Fnt2" name="SourceSans3-Semibold.ttf" compile="0" resource="1" file="Resources/fonts/SourceSans3-Semibold.ttf"/>
-      <FILE id="k1Fnt3" name="SourceSans3-Bold.ttf" compile="0" resource="1" file="Resources/fonts/SourceSans3-Bold.ttf"/>
-      <FILE id="k1Fnt4" name="JetBrainsMono-Light.ttf" compile="0" resource="1" file="Resources/fonts/JetBrainsMono-Light.ttf"/>
-      <FILE id="k1Fnt5" name="JetBrainsMono-Regular.ttf" compile="0" resource="1" file="Resources/fonts/JetBrainsMono-Regular.ttf"/>
-      <FILE id="k1Fnt6" name="JetBrainsMono-Medium.ttf" compile="0" resource="1" file="Resources/fonts/JetBrainsMono-Medium.ttf"/>
+      <FILE id="k1Fnt1" name="SourceSans3-Regular.ttf" compile="0" resource="1"
+            file="Resources/fonts/SourceSans3-Regular.ttf"/>
+      <FILE id="k1Fnt2" name="SourceSans3-Semibold.ttf" compile="0" resource="1"
+            file="Resources/fonts/SourceSans3-Semibold.ttf"/>
+      <FILE id="k1Fnt3" name="SourceSans3-Bold.ttf" compile="0" resource="1"
+            file="Resources/fonts/SourceSans3-Bold.ttf"/>
+      <FILE id="k1Fnt4" name="JetBrainsMono-Light.ttf" compile="0" resource="1"
+            file="Resources/fonts/JetBrainsMono-Light.ttf"/>
+      <FILE id="k1Fnt5" name="JetBrainsMono-Regular.ttf" compile="0" resource="1"
+            file="Resources/fonts/JetBrainsMono-Regular.ttf"/>
+      <FILE id="k1Fnt6" name="JetBrainsMono-Medium.ttf" compile="0" resource="1"
+            file="Resources/fonts/JetBrainsMono-Medium.ttf"/>
     </GROUP>
     <GROUP id="{3F17D307-FD11-C3B5-9773-A8098DD394F4}" name="Source">
       <FILE id="QGOI8q" name="BackupComponent.cpp" compile="1" resource="0"
@@ -28,9 +34,12 @@
             file="Source/RestoreComponent.cpp"/>
       <FILE id="pdYedH" name="RestoreComponent.h" compile="0" resource="0"
             file="Source/RestoreComponent.h"/>
-      <FILE id="k3Act1" name="KronosActivity.cpp" compile="1" resource="0" file="Source/KronosActivity.cpp"/>
-      <FILE id="k3Act2" name="KronosActivity.h" compile="0" resource="0" file="Source/KronosActivity.h"/>
-      <FILE id="k2Src1" name="KronosWidgets.cpp" compile="1" resource="0" file="Source/KronosWidgets.cpp"/>
+      <FILE id="k3Act1" name="KronosActivity.cpp" compile="1" resource="0"
+            file="Source/KronosActivity.cpp"/>
+      <FILE id="k3Act2" name="KronosActivity.h" compile="0" resource="0"
+            file="Source/KronosActivity.h"/>
+      <FILE id="k2Src1" name="KronosWidgets.cpp" compile="1" resource="0"
+            file="Source/KronosWidgets.cpp"/>
       <FILE id="k2Src2" name="KronosWidgets.h" compile="0" resource="0" file="Source/KronosWidgets.h"/>
       <FILE id="k2Src3" name="KronosViews.cpp" compile="1" resource="0" file="Source/KronosViews.cpp"/>
       <FILE id="k2Src4" name="KronosViews.h" compile="0" resource="0" file="Source/KronosViews.h"/>
@@ -46,19 +55,21 @@
     </GROUP>
   </MAINGROUP>
   <MODULES>
-    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
     <MODULE id="juce_audio_plugin_client" showAllCode="1" useLocalCopy="0"
-            useGlobalPath="1"/>
-    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
-    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+            useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors_headless" showAllCode="1" useLocalCopy="0"
+            useGlobalPath="0"/>
+    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
   </MODULES>
   <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_VST3_CAN_REPLACE_VST2="0"/>
   <EXPORTFORMATS>
@@ -68,18 +79,19 @@
         <CONFIGURATION isDebug="0" name="Release" targetName="Kronos" useRuntimeLibDLL="0"/>
       </CONFIGURATIONS>
       <MODULEPATHS>
-        <MODULEPATH id="juce_audio_basics" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_audio_devices" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_audio_formats" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_audio_plugin_client" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_audio_processors" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_audio_utils" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_core" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_data_structures" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_events" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_graphics" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_gui_basics" path="../../Documents/Applications/Programming/JUCE/modules"/>
-        <MODULEPATH id="juce_gui_extra" path="../../Documents/Applications/Programming/JUCE/modules"/>
+        <MODULEPATH id="juce_audio_basics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_plugin_client" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_processors" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_utils" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_core" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_data_structures" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_events" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_graphics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_gui_extra" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_processors_headless" path="../juce-8.0.15/modules"/>
       </MODULEPATHS>
     </VS2022>
     <XCODE_MAC targetFolder="Builds/MacOSX" iosDevelopmentTeamID="B8X2U2SH59">
@@ -88,18 +100,19 @@
         <CONFIGURATION isDebug="0" name="Release"/>
       </CONFIGURATIONS>
       <MODULEPATHS>
-        <MODULEPATH id="juce_audio_basics" path="../../juce"/>
-        <MODULEPATH id="juce_audio_devices" path="../../juce"/>
-        <MODULEPATH id="juce_audio_formats" path="../../juce"/>
-        <MODULEPATH id="juce_audio_plugin_client" path="../../juce"/>
-        <MODULEPATH id="juce_audio_processors" path="../../juce"/>
-        <MODULEPATH id="juce_audio_utils" path="../../juce"/>
-        <MODULEPATH id="juce_core" path="../../juce"/>
-        <MODULEPATH id="juce_data_structures" path="../../juce"/>
-        <MODULEPATH id="juce_events" path="../../juce"/>
-        <MODULEPATH id="juce_graphics" path="../../juce"/>
-        <MODULEPATH id="juce_gui_basics" path="../../juce"/>
-        <MODULEPATH id="juce_gui_extra" path="../../juce"/>
+        <MODULEPATH id="juce_audio_basics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_plugin_client" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_processors" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_utils" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_core" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_data_structures" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_events" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_graphics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_gui_extra" path="../juce-8.0.15/modules"/>
+        <MODULEPATH id="juce_audio_processors_headless" path="../juce-8.0.15/modules"/>
       </MODULEPATHS>
     </XCODE_MAC>
   </EXPORTFORMATS>
