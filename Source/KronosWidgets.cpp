@@ -125,6 +125,9 @@ juce::Path KronosArt::checkIcon()  { auto p = svg("M8.5 14.5 L12 18 L19.5 10"); 
 juce::Path KronosArt::backupIcon() { return svg("M7 2 L7 9 M4 6 L7 9 L10 6 M2 11.5 L12 11.5"); }
 juce::Path KronosArt::restoreIcon(){ return svg("M7 11 L7 4 M4 7 L7 4 L10 7 M2 2.5 L12 2.5"); }
 juce::Path KronosArt::aboutIcon()  { auto p = svg("M7 6.5 L7 10 M7 4.2 L7 4.3"); p.addEllipse(1.5f, 1.5f, 11.0f, 11.0f); return p; }
+// Menu icons share the 14-unit grid of the about icon
+juce::Path KronosArt::licenceIcon(){ auto p = svg("M4.6 7.2 L6.3 8.9 L9.6 5.4"); p.addEllipse(1.5f, 1.5f, 11.0f, 11.0f); return p; }
+juce::Path KronosArt::reportIcon() { return svg("M2 2.5 L12 2.5 L12 9.5 L6.5 9.5 L3.5 12 L3.5 9.5 L2 9.5 Z"); }
 
 juce::String KronosArt::formatDuration(juce::int64 seconds)
 {

@@ -29,6 +29,8 @@ juce::Path checkIcon();
 juce::Path backupIcon();
 juce::Path restoreIcon();
 juce::Path aboutIcon();
+juce::Path licenceIcon();
+juce::Path reportIcon();
 
 juce::String formatDuration(juce::int64 seconds);
 juce::String formatDays(int days);

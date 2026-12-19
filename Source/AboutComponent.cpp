@@ -13,7 +13,7 @@ AboutComponent::AboutComponent()
     };
 
     addLink(websiteLink, "https://jacklionaudio.com");
-    addLink(pluginsLink, "https://jacklion.gumroad.com");
+    addLink(pluginsLink, "https://plugins.jacklionaudio.com");
     addLink(instagramLink, "https://www.instagram.com/jack.lion");
 }
 

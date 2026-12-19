@@ -769,13 +769,13 @@ MenuPanel::MenuPanel()
     addAndMakeVisible(backupItem);
     addAndMakeVisible(restoreItem);
     activationItem.setButtonText("Activate official copy");
-    activationItem.setIcon(KronosArt::checkIcon(), 16.0f, 14.0f, 1.2f);
+    activationItem.setIcon(KronosArt::licenceIcon(), 14.0f, 14.0f, 1.2f);
     addAndMakeVisible(activationItem);
     addAndMakeVisible(aboutItem);
 
    #if KRONOS_BETA_DIAGNOSTICS
     reportItem.setButtonText(juce::String(juce::CharPointer_UTF8("Report a bug or idea\xe2\x80\xa6")));
-    reportItem.setIcon(KronosArt::aboutIcon(), 14.0f, 14.0f, 1.2f);
+    reportItem.setIcon(KronosArt::reportIcon(), 14.0f, 14.0f, 1.2f);
     addAndMakeVisible(reportItem);
    #endif
 }
