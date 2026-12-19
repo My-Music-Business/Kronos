@@ -84,7 +84,8 @@ IMAGES = {
     'backup': 'backup-1200.png',
     'restore': 'restore-confirm-1200.png',
     'activation': 'activate-1200.png',
-    'licence': 'licence-1200.png',    
+    'licence': 'licence-1200.png',
+    'update': 'update-sheet-1200.png',
     'report': 'report-1200.png',      
 }
 
@@ -119,8 +120,8 @@ FIGURES = {
     'menu': ('menu', window(372, 0, 228, 290),
              [(1, .205, .238, 'left'), (2, .205, .383, 'left'), (3, .205, .500, 'left'), (4, .205, .647, 'left'),
               (5, .205, .764, 'left'), (6, .205, .884, 'left'), (7, .125, .096, 'left')],
-             'The menu in a beta build, in Auto mode. 01 is the MODE row, 02 Back up, 03 Restore, 04 Licence, '
-             '05 About Kronos, 06 Report a bug or idea and 07 the status chip, here reading IDLE.', 200),
+             'The menu in Auto mode. 01 MODE, 02 Back up, 03 Restore, 04 Licence, 05 Check for updates, '
+             '06 About Kronos and 07 the IDLE status. Beta builds add Report a bug or idea below About.', 200),
     'backup': ('backup', window(52, 66, 496, 318),
                [(1, .105, .607, 'left'), (2, .103, .723, 'left'), (3, .768, .915, 'down')],
                'The backup sheet.', 186),
@@ -134,6 +135,8 @@ FIGURES = {
     'licence': ('licence', window(74, 96, 452, 258),
                 [(1, .31, .523, 'right'), (2, .475, .893, 'down'), (3, .824, .893, 'down')],
                 'The Licence sheet on an activated computer. The date is an example.', 150),
+    'update': ('update', window(74, 95, 452, 262), [],
+               'The native update sheet, shown with an example beta version and note.', 190),
     'report': ('report', window(74, 22, 452, 420),
                [(1, .066, .343, 'left'), (2, .066, .513, 'left'), (3, .81, .313, 'up'), (4, .796, .902, 'down')],
                'The report sheet in a beta build.', 215),

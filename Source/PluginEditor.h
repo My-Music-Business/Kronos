@@ -56,7 +56,7 @@ public:
     // Brings the display up to date immediately rather than on the next tick.
     void refreshNow();
    #if JUCE_UNIT_TESTS
-    void showUpdatePreviewForTests(bool openSheet);
+    void showUpdatePreviewForTests(bool openSheet, bool longNote = false);
    #endif
 
     // The licence was entered, removed or rechecked

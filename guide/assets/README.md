@@ -31,3 +31,5 @@ licence and report figures and prints which ones it drew. A release build should
 
 The About sheet has a clean capture (`about-1200.png`, v2.1.0) but no figure: the guide describes it in
 words on the last page. Add a `FIGURES` entry and a `<!-- figure:about -->` line to place it.
+
+December 18: activation, licence, menu and update-sheet captures were replaced from the isolated native title-corrected Standalone build; the menu screenshot uses the regular diagnostics-off build and its caption explains the additional beta report item. The signed update version and note are explicitly fictional snapshot fixtures.

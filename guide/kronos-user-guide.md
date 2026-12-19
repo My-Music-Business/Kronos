@@ -145,6 +145,7 @@ Install Kronos on the other computer and activate it there with the key from you
 When an activated copy of Kronos opens its window, it checks for a newer beta at most once a day on that computer. There is no check while a host renders offline. If the copy is unactivated, expired or unable to reach the service, no update notice appears.
 
 ## The Update mark
+<!-- figure:update -->
 If there is a newer signed beta release, a small UPDATE mark appears in the header. Click it to see the version and a short release note. Download opens your Library, where you can sign in and choose your Mac or Windows installer. Kronos never downloads or installs an update automatically.
 
 **Skip this version** hides the mark until a newer version is available. **Dismiss** hides it until the next daily check. To turn the checks off, open the menu and toggle Check for updates. It is on by default.
@@ -180,7 +181,7 @@ Kronos sends only the product name, installed beta version, operating-system pla
 | Label | Control and purpose |
 | 01 | Status chip. TRACKING means time is being added. PAUSED means you stopped the clock. IDLE appears in Auto mode while Kronos waits for you. LOCKED means Kronos needs a licence key. |
 | 02 | Theme. Switches between the dark and light themes. |
-| 03 | Menu. Holds the tracking mode, Back up, Restore, Licence and About Kronos. Beta builds add Report a bug or idea. |
+| 03 | Menu. Holds the tracking mode, Back up, Restore, Licence, Check for updates and About Kronos. Beta builds add Report a bug or idea. |
 
 <!-- figure:dial -->
 
@@ -575,6 +576,7 @@ Very little. With the window closed Kronos does a small amount of work once a se
 | Menu, MODE row | MANUAL or AUTO |
 | Menu, Back up and Restore | Save the log to a `.kronos` file, or replace the log from one |
 | Menu, Licence | See the signed end date, or remove the local licence |
+| Menu, Check for updates | Switch the quiet beta update check on or off |
 | RECENT and LONGEST | Sort the session list |
 | Lower right corner | Resize the window |
 | Tab, then Space or Return | Move to a control and press it |

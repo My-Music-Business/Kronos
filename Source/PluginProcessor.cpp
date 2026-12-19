@@ -3416,6 +3416,8 @@ private:
                 capture("update-mark");
                 editor->showUpdatePreviewForTests(true);
                 capture("update-sheet");
+                editor->showUpdatePreviewForTests(true,true);
+                capture("update-long-note");
                 editor=original;
             }
         }

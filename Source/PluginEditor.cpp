@@ -11,6 +11,8 @@
 #include "KronosSignedLicence.h"
 #include "KronosUpdateAnswer.h"
 #include <JuceHeader.h>
+#include <algorithm>
+#include <cmath>
 #include "AboutComponent.h"
 #include "BackupComponent.h"
 #include "RestoreComponent.h"
@@ -72,22 +74,44 @@ public:
     }
     juce::String getKicker() const override { return "JACK.LION AUDIO / KRONOS"; }
     juce::String getSheetTitle() const override { return "Update available"; }
-    int getPreferredHeight() const override { return 154; }
+    int getPreferredHeight() const override { return actionsY() + 50; }
     void focusDefaultControl() override { download.grabKeyboardFocus(); }
     void cancelOrClose() override { KronosAudioProcessor::dismissUpdate(notice.version,false); if (onClose) onClose(); }
     void resized() override
     {
-        download.setBounds(0,104,110,36); skip.setBounds(120,104,130,36); dismiss.setBounds(getWidth()-104,104,104,36);
+        const auto y=actionsY();
+        download.setBounds(0,y,110,36); skip.setBounds(120,y,130,36); dismiss.setBounds(getWidth()-104,y,104,36);
     }
     void paint(juce::Graphics& g) override
     {
         using KLF=KronosLookAndFeel;
         g.setColour(findColour(KLF::textColourId));
+        g.setFont(KLF::font(KLF::Face::sansBold,24.0f));
+        g.drawText(getSheetTitle(),0,0,getWidth(),27,juce::Justification::centredLeft,false);
         g.setFont(KLF::font(KLF::Face::monoRegular,16.0f));
-        g.drawText(notice.version,0,0,getWidth(),24,juce::Justification::centredLeft,false);
-        drawParagraph(g,notice.notes,KLF::font(KLF::Face::sansRegular,15.0f),findColour(KLF::mutedColourId),{0.0f,37.0f,static_cast<float>(getWidth()),57.0f});
+        g.drawText(notice.version,0,30,getWidth(),22,juce::Justification::centredLeft,false);
+        const auto layout=noteLayout(findColour(KLF::mutedColourId));
+        layout.draw(g,{0.0f,57.0f,390.0f,layout.getHeight()});
     }
 private:
+    juce::TextLayout noteLayout(juce::Colour colour) const
+    {
+        using KLF=KronosLookAndFeel;
+        juce::AttributedString notes;
+        const auto font=KLF::font(KLF::Face::sansRegular,15.0f);
+        notes.append(notice.notes,font,colour);
+        notes.setJustification(juce::Justification::topLeft);
+        notes.setLineSpacing(2.0f);
+        auto words=juce::StringArray::fromTokens(notice.notes," ","");
+        const auto longWord=std::any_of(words.begin(),words.end(),[&](const auto& word) {
+            return juce::GlyphArrangement::getStringWidth(font,word)>390.0f;
+        });
+        notes.setWordWrap(longWord?juce::AttributedString::byChar:juce::AttributedString::byWord);
+        juce::TextLayout layout;
+        layout.createLayout(notes,390.0f);
+        return layout;
+    }
+    int actionsY() const { return 57+juce::jmax(42,juce::roundToInt(std::ceil(noteLayout(juce::Colours::white).getHeight())))+14; }
     KronosAudioProcessor::UpdateNotice notice;
     KronosButton download { "Download the update from the Library", KronosButton::Style::primary };
     KronosButton skip { "Skip this version", KronosButton::Style::secondary };
@@ -563,11 +587,14 @@ void KronosAudioProcessorEditor::licenceChanged()
 }
 
 #if JUCE_UNIT_TESTS
-void KronosAudioProcessorEditor::showUpdatePreviewForTests(bool openSheet)
+void KronosAudioProcessorEditor::showUpdatePreviewForTests(bool openSheet, bool longNote)
 {
     if (!openSheet) sheetHost.close();
     header.setUpdateAvailable(true);
-    if (openSheet) sheetHost.open(std::make_unique<UpdateSheet>(KronosAudioProcessor::UpdateNotice { "2.1.0-beta.2", "Improved activation and stability for private beta testers." }),false);
+    if (openSheet) {
+        const auto notes=longNote ? juce::String::repeatedString("W",200) : "Improved activation and stability for private beta testers.";
+        sheetHost.open(std::make_unique<UpdateSheet>(KronosAudioProcessor::UpdateNotice { "2.1.0-beta.2",notes }),false);
+    }
 }
 #endif
 
