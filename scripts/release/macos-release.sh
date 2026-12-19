@@ -86,6 +86,9 @@ if [[ "${SKIP_XCODEBUILD}" != "1" ]]; then
     -configuration "${CONFIGURATION}" \
     -jobs "${KRONOS_BUILD_JOBS:-6}" \
     ONLY_ACTIVE_ARCH=NO \
+    CODE_SIGN_STYLE=Manual \
+    CODE_SIGN_IDENTITY=- \
+    DEVELOPMENT_TEAM= \
     GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 ${KRONOS_EXTRA_DEFINES}" \
     clean build
 fi
@@ -112,6 +115,7 @@ if [[ "${CONFIGURATION}" == "Release" ]]; then
   fi
 fi
 
+# The build signs ad hoc; the Developer ID signature, hardened runtime and timestamp are applied here.
 sign_bundle() {
   local path="$1"
   codesign --force --deep --options runtime --timestamp --sign "${MACOS_APP_SIGNING_IDENTITY}" "${path}"

@@ -65,10 +65,10 @@ PLUGIN_DEFINES_FILE="${REPO_ROOT}/JuceLibraryCode/JucePluginDefines.h"
 PBXPROJ_FILE="${REPO_ROOT}/Builds/MacOSX/Kronos.xcodeproj/project.pbxproj"
 
 # Keep project/plugin metadata aligned with the release core version.
-perl -0pi -e "s/(<JUCERPROJECT\\b[^>]*\\bversion=\\\")([^\\\"]+)(\\\")/\$1${CORE_VERSION}\$3/" "${JUCER_FILE}"
+perl -0pi -e "s/(<JUCERPROJECT\\b[^>]*\\bversion=\\\")([^\\\"]+)(\\\")/\${1}${CORE_VERSION}\$3/" "${JUCER_FILE}"
 
-perl -0pi -e "s/(#define\\s+JucePlugin_Version\\s+).*/\$1${CORE_VERSION}/; \
-               s/(#define\\s+JucePlugin_VersionCode\\s+).*/\$1${VERSION_CODE_HEX}/; \
+perl -0pi -e "s/(#define\\s+JucePlugin_Version\\s+).*/\${1}${CORE_VERSION}/; \
+               s/(#define\\s+JucePlugin_VersionCode\\s+).*/\${1}${VERSION_CODE_HEX}/; \
                s/(#define\\s+JucePlugin_VersionString\\s+).*/\$1\\\"${CORE_VERSION}\\\"/; \
                s/(#define\\s+JucePlugin_ARADocumentArchiveID\\s+).*/\$1\\\"com.Jack_Lion.Kronos.aradocumentarchive.${CORE_VERSION}\\\"/" "${PLUGIN_DEFINES_FILE}"
 
