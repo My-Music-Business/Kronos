@@ -104,7 +104,9 @@ jobs:
           Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Value "$hash  Kronos-Windows-x64-setup.exe" -NoNewline
           Write-Host "Installer SHA-256: $hash"
       - name: Retain the installer and its checksum
-        if: github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts
+        # A dispatch needs the workflow on main, which Kronos does not have yet, so the beta branch's own
+        # push keeps the installer too. It is locked until a licence key is entered.
+        if: (github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts) || (github.event_name == 'push' && github.ref == 'refs/heads/claude/kronos-2.1-beta')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: kronos-windows-x64-beta
@@ -112,3 +114,4 @@ jobs:
             ${{ runner.temp }}/kronos-beta/Kronos-Windows-x64-setup.exe
             ${{ runner.temp }}/kronos-beta/SHA256SUMS.txt
           if-no-files-found: error
+          retention-days: 3
