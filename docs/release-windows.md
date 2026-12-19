@@ -70,6 +70,20 @@ This wrapper:
 
 ## Output
 
+The Windows acceptance workflow requests 30 days of retention for the installer
+and its checksum, replacing the three-day window after Jacob's December 18,
+2026 direction. This applies to future uploads after this workflow change is
+integrated; it does not extend artifacts already uploaded. Repository retention
+limits still apply. See [GitHub's artifact retention documentation](https://github.com/actions/upload-artifact#retention-period).
+
+For the 2.1.0-beta.1 candidate, run `50431016682` produced artifact
+`17286591829`, expiring December 21, 2026 at 9:29:22 p.m. Eastern. Codex downloaded
+and independently verified the archive and inner installer on December 18,
+before expiry. The exact installer SHA-256 is
+`bc88f2eb8a43c3e7254091dfe0e2036a81b5ccfe2d8c1a9099475308ee53cdd6`.
+Local retention is separate from publication; the release owner records actual
+S3 versions and registry changes on MUS-160. No rebuild was required.
+
 - `dist/windows/Kronos-<version>-setup.exe`
 - `dist/windows/Kronos-<version>-setup.exe.sha256`
 
