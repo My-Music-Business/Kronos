@@ -3126,8 +3126,11 @@ private:
             editor->setSize(400, 300);
 
             juce::Image canvas(juce::Image::ARGB, 400, 300, true);
-            juce::Graphics g(canvas);
-            editor->paintEntireComponent(g, true);
+            {
+                // JUCE 8 on Windows draws into a Direct2D image when the Graphics goes away, not before
+                juce::Graphics g(canvas);
+                editor->paintEntireComponent(g, true);
+            }
             expect(canvas.getPixelAt(200, 150).getAlpha() > 0, "The editor should paint at its smallest size.");
         }
     }
