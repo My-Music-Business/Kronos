@@ -27,6 +27,10 @@ for f in sorted((root / "Builds/VisualStudio2022").glob("*.vcxproj*")):
         anchor = '  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.Default.props"/>'
         if "KronosJuce.props" not in s:
             s = s.replace(anchor, '  <Import Project="KronosJuce.props"/>\r\n' + anchor, 1)
+        if f.name == "Kronos_SharedCode.vcxproj" and "$(KRONOS_OPENSSL_ROOT)" not in s:
+            s = s.replace("<AdditionalIncludeDirectories>", "<AdditionalIncludeDirectories>$(KRONOS_OPENSSL_ROOT)\\include;")
+        if f.name in {"Kronos_StandalonePlugin.vcxproj", "Kronos_VST3.vcxproj"} and "$(KRONOS_OPENSSL_ROOT)" not in s:
+            s = s.replace("<AdditionalDependencies>Kronos.lib;", "<AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\\lib\\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;")
         if f.name == "Kronos_StandalonePlugin.vcxproj" and "windows-release.ps1" not in s:
             rel = s.index("  <ItemDefinitionGroup Condition=\"'$(Configuration)|$(Platform)'=='Release|x64'\">")
             end = s.index("  </ItemDefinitionGroup>", rel)

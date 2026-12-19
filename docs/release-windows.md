@@ -22,6 +22,10 @@ Windows code-signing is intentionally disabled for now. Installers and binaries 
     - `C:\Program Files\Inno Setup 5\ISCC.exe`
   - or set `KRONOS_INNO_COMPILER` to custom path
 
+## Signed beta crypto dependency
+
+Use `scripts/Build-WindowsCrypto.ps1` to build the pinned static OpenSSL 3.5.9 dependency for the x64 Release /MT configuration. Set `KRONOS_OPENSSL_ROOT` to `build/licensing-deps/openssl-static` (absolute path) and compile with the full `KRONOS_BETA_VERSION` string for the beta update check. The workflow does both before building and retains the checked installer for 30 days. The installer contains the OpenSSL notice with both its standalone and VST3 components. Debug crypto linking remains unqualified; the acceptance build is Release x64.
+
 ## After pulling changes to embedded resources
 
 `JuceLibraryCode` is not in git, so a Windows machine keeps its own generated `BinaryData.cpp`. When fonts or other resources change, regenerate it before building, then restore the tracked project files, because a Projucer save removes the custom post-build steps:

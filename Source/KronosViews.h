@@ -24,6 +24,7 @@ public:
 
     void setTracking(bool isTracking, bool animate, bool playStartGlitch);
     void setIdle(bool isIdle);
+    void setUpdateAvailable(bool available);
     void setLocked(bool isLocked);  // no licence yet: nothing counts
     bool isIdle() const { return idle; }
     void setDark(bool isDark);
@@ -33,6 +34,7 @@ public:
     juce::Rectangle<float> getRuleArea() const { return ruleArea; }
     juce::Rectangle<float> getChipArea() const { return chipArea; }
 
+    KronosButton updateButton { "Update available", KronosButton::Style::updateMark };
     KronosButton themeButton { "Switch theme", KronosButton::Style::icon };
     KronosButton menuButton { "Menu", KronosButton::Style::icon };
 
@@ -139,18 +141,20 @@ public:
     bool keyPressed(const juce::KeyPress&) override;
     void focusFirstItem();
     void setAutoMode(bool isAuto);
+    void setUpdatesEnabled(bool enabled);
 
     KronosButton manualButton { "Manual tracking", KronosButton::Style::segment };
     KronosButton autoButton { "Auto tracking", KronosButton::Style::segment };
     KronosButton backupItem { "Back up", KronosButton::Style::menuItem };
     KronosButton restoreItem { "Restore", KronosButton::Style::menuItem };
     KronosButton activationItem { "Activate official copy", KronosButton::Style::menuItem };
+    KronosButton updatesItem { "Check for updates", KronosButton::Style::menuItem };
     KronosButton aboutItem { "About Kronos", KronosButton::Style::menuItem };
    #if KRONOS_BETA_DIAGNOSTICS
     KronosButton reportItem { "Report a bug or idea", KronosButton::Style::menuItem };   // beta testers' builds only
-    static constexpr int extraHeight = 34;
+    static constexpr int extraHeight = 68;
    #else
-    static constexpr int extraHeight = 0;
+    static constexpr int extraHeight = 34;
    #endif
     std::function<void()> onDismiss;
 };

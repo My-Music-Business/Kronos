@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/kronos-windows-ci
+      - codex/kronos-signed-beta
       - claude/kronos-2.1-beta
   workflow_dispatch:
     inputs:
@@ -28,6 +29,8 @@ jobs:
         with:
           lfs: true
           persist-credentials: false
+      - name: Build pinned static OpenSSL
+        run: ./scripts/Build-WindowsCrypto.ps1
       - name: Build and test the x64 installer
         run: |
           $ErrorActionPreference = 'Stop'
@@ -41,6 +44,7 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $juceDir
           $juceRoot = Join-Path $juceDir 'JUCE'
           $env:KRONOS_JUCE_MODULES = Join-Path $juceRoot 'modules'
+          $env:KRONOS_OPENSSL_ROOT = Join-Path $PWD 'build/licensing-deps/openssl-static'
           $projucer = Join-Path $juceRoot 'Projucer.exe'
           $projects = @(git ls-files 'Builds/VisualStudio2022/*.vcxproj')
           if ($projects.Count -ne 4) { throw 'Expected four tracked Visual Studio projects' }
@@ -66,7 +70,7 @@ jobs:
           $version = "$($reviewed.JUCERPROJECT.version)-beta.1"   # the beta testers' build
           "KRONOS_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # The beta testers' build: report sheet and log (docs/beta-feedback.md)
-          $env:CL = '/DKRONOS_BETA_DIAGNOSTICS=1 /DKRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1 /DKRONOS_BETA_FEEDBACK_API_HOST=t00wywm2tl.execute-api.us-east-1.amazonaws.com'
+          $env:CL = '/DKRONOS_BETA_DIAGNOSTICS=1 /DKRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1 /DKRONOS_BETA_FEEDBACK_API_HOST=t00wywm2tl.execute-api.us-east-1.amazonaws.com /DKRONOS_BETA_VERSION=\"' + $version + '\"'
           & ./scripts/release/windows-cut-release.ps1 -Version $version -Platform x64 -OutputRoot (Join-Path $env:RUNNER_TEMP 'kronos-installer')
           if ($LASTEXITCODE -ne 0) { throw 'Kronos release build failed' }
       - name: Verify clean install, packaged guide, and uninstall
@@ -106,7 +110,7 @@ jobs:
       - name: Retain the installer and its checksum
         # A dispatch needs the workflow on main, which Kronos does not have yet, so the beta branch's own
         # push keeps the installer too. It is locked until a licence key is entered.
-        if: (github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts) || (github.event_name == 'push' && github.ref == 'refs/heads/claude/kronos-2.1-beta')
+        if: (github.event_name == 'workflow_dispatch' && inputs.retain_beta_artifacts) || (github.event_name == 'push' && (github.ref == 'refs/heads/claude/kronos-2.1-beta' || github.ref == 'refs/heads/codex/kronos-signed-beta'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: kronos-windows-x64-beta
@@ -114,4 +118,4 @@ jobs:
             ${{ runner.temp }}/kronos-beta/Kronos-Windows-x64-setup.exe
             ${{ runner.temp }}/kronos-beta/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
