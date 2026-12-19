@@ -114,4 +114,5 @@ jobs:
             ${{ runner.temp }}/kronos-beta/Kronos-Windows-x64-setup.exe
             ${{ runner.temp }}/kronos-beta/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 3
+          # Leave time for independent release review and publication after the build.
+          retention-days: 30
