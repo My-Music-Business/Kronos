@@ -110,11 +110,16 @@ fi
 # Enforce test gate for release packaging. Any failing test aborts the release build.
 if [[ "${CONFIGURATION}" == "Release" ]]; then
   echo "[macos-release] Running embedded test suite gate (Release)..."
-  if [[ "${SKIP_XCODEBUILD}" == "1" ]]; then
-    # In Xcode post-build mode we can't guarantee JUCE_UNIT_TESTS was enabled, so run the test runner's build path.
+  TEST_APP_BINARY="${BUILD_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/${PRODUCT_NAME}"
+  if [[ "${SKIP_XCODEBUILD}" == "1" && -z "${KRONOS_PREBUILT_TEST_APP:-}" ]]; then
+    # Xcode post-build mode without an explicitly selected test binary may not have JUCE_UNIT_TESTS enabled.
     "${REPO_ROOT}/scripts/run_tests_macos.sh" "Release"
   else
-    TEST_APP_BINARY="${BUILD_DIR}/${PRODUCT_NAME}.app/Contents/MacOS/${PRODUCT_NAME}"
+    # When packaging an already built candidate, test the exact Standalone sibling of its AU and VST3.
+    if [[ "${SKIP_XCODEBUILD}" == "1" && "${KRONOS_PREBUILT_TEST_APP}" != "${TEST_APP_BINARY}" ]]; then
+      echo "ERROR: Prebuilt test app must be the Standalone sibling of the candidate bundles." >&2
+      exit 1
+    fi
     "${REPO_ROOT}/scripts/run_tests_macos.sh" "Release" --skip-build --app-binary "${TEST_APP_BINARY}"
   fi
 fi
