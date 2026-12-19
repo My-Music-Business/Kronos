@@ -19,6 +19,8 @@ SKIP_XCODEBUILD="${SKIP_XCODEBUILD:-0}"
 INCLUDE_SETUP_APP="${INCLUDE_SETUP_APP:-0}"
 # Extra compiler definitions, for example the beta testers' build (docs/beta-feedback.md)
 KRONOS_EXTRA_DEFINES="${KRONOS_EXTRA_DEFINES:-}"
+KRONOS_OPENSSL_ROOT="${KRONOS_OPENSSL_ROOT:-${REPO_ROOT}/build/licensing-deps/openssl-universal}"
+export KRONOS_OPENSSL_ROOT
 VST3_INSTALL_LOCATION="${VST3_INSTALL_LOCATION:-Library/Audio/Plug-Ins/VST3}"
 AU_INSTALL_LOCATION="${AU_INSTALL_LOCATION:-Library/Audio/Plug-Ins/Components}"
 GUIDE_INSTALL_LOCATION="${GUIDE_INSTALL_LOCATION:-Library/Application Support/${PRODUCT_NAME}/User Guide}"
@@ -87,9 +89,11 @@ if [[ "${SKIP_XCODEBUILD}" != "1" ]]; then
     -jobs "${KRONOS_BUILD_JOBS:-6}" \
     ONLY_ACTIVE_ARCH=NO \
     CODE_SIGN_STYLE=Manual \
+    OTHER_CPLUSPLUSFLAGS="\$(inherited) -I\"${KRONOS_OPENSSL_ROOT}/include\"" \
+    OTHER_LDFLAGS="\$(inherited) \"${KRONOS_OPENSSL_ROOT}/lib/libcrypto.a\"" \
     CODE_SIGN_IDENTITY=- \
     DEVELOPMENT_TEAM= \
-    GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 ${KRONOS_EXTRA_DEFINES}" \
+    GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 KRONOS_BETA_VERSION=\"${VERSION}\" ${KRONOS_EXTRA_DEFINES}" \
     clean build
 fi
 
@@ -122,8 +126,11 @@ sign_bundle() {
   codesign --verify --deep --strict --verbose=2 "${path}"
 }
 
-sign_bundle "${VST3_SOURCE}"
-sign_bundle "${AU_SOURCE}"
+for bundle in "${VST3_SOURCE}" "${AU_SOURCE}"; do
+  mkdir -p "$bundle/Contents/Resources"
+  cp "${KRONOS_OPENSSL_ROOT}/share/openssl/LICENSE.txt" "$bundle/Contents/Resources/OpenSSL-LICENSE.txt"
+  sign_bundle "$bundle"
+done
 
 # The reviewed PDF is the guide; the old Markdown manual is not shipped beside it.
 guide_pdf="${REPO_ROOT}/output/pdf/Kronos User Guide.pdf"

@@ -108,3 +108,11 @@ before any native work.
 - 6.1: readability at the smallest size. The smallest text is 9 to 10 px at 600 x 450, so about 6 to 7 px at
   400 x 300.
 - 6.5: Windows display scaling at 150 and 200 %.
+
+### December 18 follow-up — signed beta and native update work
+
+Jacob held the prior 2.1.0-beta.1 packaging for required signed activation and two computers, plus update notices. He approved `docs/redesign/Updates.dc.html` with **“Use this layout”** on December 18. The native worktree implements the current beta-only signed activation/update contract as a source candidate. A new signed build, installer checks, native captures and portal release verification are separately required. The previous native artifacts remain held; no beta links or emails were sent by this work.
+
+### December 18, 23:08 ET — paused native checkpoint
+
+The isolated `codex/kronos-signed-beta` worktree compiled the latest native signed activation/update sources against the newly built pinned OpenSSL 3.5.9 universal archive (Intel min macOS 10.13; arm64 min 11). The x86_64 scratch Standalone Release build and complete embedded JUCE suite both returned zero. Native tests verified Ed25519 test signatures, product/major/machine/expiry binding, production key refusing fictional signers, malformed unsigned cache refusal, beta version ordering, and signed update platform/age separation. No production credentials, activation or update request were used. The actual native update mark, sheet and menu screenshots were inspected. The sheet currently lacks the approved “Update available” heading, and long-note layout needs a final visual check before a release build. New guide draft renders 27 A4 pages without overflow; final native screenshot incorporation and PDF checksum remain pending. No installer was installed, signed for distribution, notarized, or published. Paused at Jacob's request; complete the visual correction, final guide and affected native checks after resumption, then build and qualify both installers. The prior candidate artifacts remain retained. The native source checkpoint is local only to avoid starting Windows CI while paused.

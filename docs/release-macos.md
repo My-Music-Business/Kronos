@@ -30,6 +30,10 @@ Scripts:
 
 The script validates this format before building.
 
+## Signed beta crypto dependency
+
+Before building, use `scripts/build-universal-crypto.sh build/licensing-deps/openssl-universal`. This builds the pinned and hash-verified OpenSSL 3.5.9 archive (Intel target minimum macOS 10.13, Apple silicon minimum 11.0). `KRONOS_OPENSSL_ROOT` selects that tree for the standalone test and package scripts. The package embeds the OpenSSL notice in both plugin bundles before signing. Release scripts carry the full beta SemVer as `KRONOS_BETA_VERSION`; JUCE's plugin version remains the numeric core version. The native update check is enabled for beta builds only.
+
 ## One-time local setup
 
 ### 1) Install certificates in your login keychain

@@ -95,14 +95,14 @@
       <ProgramDatabaseFile>$(IntDir)\Kronos.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
       <LargeAddressAware>true</LargeAddressAware>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Bscmake>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <OutputFile>$(IntDir)\Kronos.bsc</OutputFile>
     </Bscmake>
     <Lib>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
     <PreBuildEvent>
       <Command>set TOUCH_NAME=&quot;.touch_&quot;Kronos_VST3_&quot;%RANDOM%&quot;
@@ -182,14 +182,14 @@ xcopy /E /H /K /R /Y /I &quot;$(OutDir)\Kronos.vst3&quot; &quot;%CommonProgramW6
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <LargeAddressAware>true</LargeAddressAware>
       <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Bscmake>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <OutputFile>$(IntDir)\Kronos.bsc</OutputFile>
     </Bscmake>
     <Lib>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
     <PreBuildEvent>
       <Command>if not exist &quot;$(OutDir)\\Kronos.vst3\&quot; (

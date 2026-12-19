@@ -7,6 +7,11 @@
               pluginCode="KRNS" cppLanguageStandard="20" pluginVST3Category="Tools"
               version="2.1.0">
   <MAINGROUP id="BaOmXI" name="Kronos">
+    <GROUP id="KrSign" name="Signed activation and updates">
+      <FILE id="KrSLic" name="KronosSignedLicence.h" compile="0" resource="0" file="Source/KronosSignedLicence.h"/>
+      <FILE id="KrTran" name="KronosTransport.h" compile="0" resource="0" file="Source/KronosTransport.h"/>
+      <FILE id="KrUpdt" name="KronosUpdateAnswer.h" compile="0" resource="0" file="Source/KronosUpdateAnswer.h"/>
+    </GROUP>
     <GROUP id="{95DFCBFD-71F4-784F-99EE-B168B870A2CB}" name="Assets">
       <FILE id="QrDnb8" name="AboutComponent.cpp" compile="1" resource="0"
             file="Source/AboutComponent.cpp"/>

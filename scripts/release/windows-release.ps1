@@ -158,6 +158,12 @@ try {
 
         Copy-Item -Path $standalonePath -Destination (Join-Path $standaloneStage "$ProductName.exe") -Force
         Copy-Item -Path $vst3Path -Destination (Join-Path $vst3Stage "$ProductName.vst3") -Recurse -Force
+        $cryptoLicense = Join-Path $env:KRONOS_OPENSSL_ROOT 'LICENSE.txt'
+        if (-not (Test-Path -LiteralPath $cryptoLicense -PathType Leaf)) { throw 'OpenSSL notice missing' }
+        Copy-Item -LiteralPath $cryptoLicense -Destination (Join-Path $standaloneStage 'OpenSSL-LICENSE.txt')
+        $cryptoResources = Join-Path $vst3Stage "$ProductName.vst3\Contents\Resources"
+        New-Item -ItemType Directory -Path $cryptoResources -Force | Out-Null
+        Copy-Item -LiteralPath $cryptoLicense -Destination (Join-Path $cryptoResources 'OpenSSL-LICENSE.txt')
 
         if (-not (Test-Path $UserGuideSource)) {
             throw "User guide source not found: $UserGuideSource"

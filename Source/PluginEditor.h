@@ -31,7 +31,7 @@ public:
     void visibilityChanged() override;
     void parentHierarchyChanged() override;
 
-    enum class Sheet { backup, restore, about, activation
+    enum class Sheet { backup, restore, about, activation, update
                       #if KRONOS_BETA_DIAGNOSTICS
                        , report   // beta testers' builds only
                       #endif
@@ -45,7 +45,7 @@ public:
     void setMotionEnabled(bool shouldAnimate) { motionEnabled = shouldAnimate; }
     KronosSheet* getOpenSheet() const { return sheetHost.getSheet(); }
 
-    enum class Control { play, theme, menu, sortRecent, sortLongest, modeManual, modeAuto, backupItem, restoreItem, aboutItem
+    enum class Control { play, theme, menu, sortRecent, sortLongest, modeManual, modeAuto, backupItem, restoreItem, aboutItem, updateItem, updateMark
                         #if KRONOS_BETA_DIAGNOSTICS
                          , reportItem
                         #endif
@@ -55,6 +55,9 @@ public:
 
     // Brings the display up to date immediately rather than on the next tick.
     void refreshNow();
+   #if JUCE_UNIT_TESTS
+    void showUpdatePreviewForTests(bool openSheet);
+   #endif
 
     // The licence was entered, removed or rechecked
     void licenceChanged();
@@ -67,6 +70,8 @@ private:
     void applyTheme(bool isDark);
     void updateFrameRate();
     void updateReadouts();
+    void checkForUpdate();
+    void refreshUpdateMark();
     bool shouldAnimate() const;
 
     // This reference is provided as a quick way for your editor to
@@ -94,7 +99,6 @@ private:
     bool wasTracking = false;
     bool wasCounting = false;
     bool wasLicensed = false;
-    void recheckLicenceIfDue();
     bool motionEnabled = true;
     bool menuOpenedByKeyboard = false;
     juce::int64 lastSheetTotal = -1;

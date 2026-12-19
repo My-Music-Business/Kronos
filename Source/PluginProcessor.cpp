@@ -7,6 +7,8 @@
 */
 
 #include "PluginProcessor.h"
+#include "KronosSignedLicence.h"
+#include "KronosUpdateAnswer.h"
 #include "PluginEditor.h"
 #include <JuceHeader.h>
 #include "JucePluginDefines.h"
@@ -120,8 +122,8 @@ void rememberDarkMode(bool isDark)
 
 // The licence (2.1.0): Kronos counts time only once a key from the Jack.Lion Library has been
 // verified on this computer (Jacob, December 18, 2026: "ensure activation keys are mandatory for
-// use"). The verified key and its end date live in the machine settings file, shared by every
-// instance and format. Release builds have no way to bypass it; test builds set it directly.
+// use"). The signed licence envelope lives in the machine settings file, shared by every
+// instance and format. The raw key is never persisted. Embedded tests use an isolated override.
 namespace kronos::licence
 {
 using Record = KronosAudioProcessor::LicenceRecord;
@@ -138,6 +140,12 @@ Record& cached()
     return r;
 }
 
+juce::int64& highestSeen()
+{
+    static juce::int64 time = 0;
+    return time;
+}
+
 juce::int64& loadedAt()
 {
     static juce::int64 t = 0;
@@ -152,63 +160,68 @@ std::optional<bool>& overrideForTests()
 }
 #endif
 
-// A record is believed only with a sane end date: no more than 400 days past its last check
-bool plausible(const Record& r)
+// Cached dates are never an authority. Verify the signed envelope against this machine and clock.
+Record qualified(const juce::String& certificate, juce::int64 now)
 {
-    return r.key.startsWith("KRONOS-") && r.key.length() <= 128 && r.expiresAt > 0 && r.checkedAt > 0
-        && r.expiresAt <= r.checkedAt + juce::int64(400) * 24 * 60 * 60 * 1000;
+    const auto verified = signedLicence::verifyCertificate(certificate, signedLicence::machineID(), now / 1000);
+    return verified.valid ? Record { certificate, verified.expiresAt } : Record {};
 }
 
 Record read()
 {
     const juce::ScopedLock sl(lock());
     const auto now = juce::Time::currentTimeMillis();
+    highestSeen() = juce::jmax(highestSeen(),now);
 
-    // Re-read now and then, so a key entered in another process (or removed there) is seen
+    // Re-read periodically so activation or removal in another instance is observed.
     if (loadedAt() == 0 || now - loadedAt() > 5000 || now < loadedAt())
     {
         Record r;
-
         if (machine::available())
         {
             juce::PropertiesFile settings(machine::file(), machine::options());
-            r.key = settings.getValue("licenceKey");
-            r.expiresAt = settings.getValue("licenceExpiresAt").getLargeIntValue();
-            r.checkedAt = settings.getValue("licenceCheckedAt").getLargeIntValue();
+            r.certificate = settings.getValue("licenceCertificate");
+            highestSeen()=juce::jmax(highestSeen(),settings.getValue("licenceClockSeen").getLargeIntValue());
+            if (settings.containsKey("licenceKey"))
+            {
+                settings.removeValue("licenceKey");
+                settings.removeValue("licenceExpiresAt");
+                settings.removeValue("licenceCheckedAt");
+            }
+            // Keep a local high-water clock as a guard against accidental clock rollback.
+            const auto saved=settings.getValue("licenceClockSeen").getLargeIntValue();
+            if (r.certificate.isNotEmpty() && highestSeen()-saved>=60000)
+                settings.setValue("licenceClockSeen",juce::String(highestSeen()));
+            settings.saveIfNeeded();
         }
-
-        cached() = plausible(r) ? r : Record {};
+        cached() = qualified(r.certificate,highestSeen());
         loadedAt() = now;
     }
-
+    if (cached().expiresAt<=highestSeen()) return {};
     return cached();
 }
 
-void write(const Record& r)
+bool write(const Record& r)
 {
     const juce::ScopedLock sl(lock());
-    cached() = plausible(r) ? r : Record {};
-    loadedAt() = juce::Time::currentTimeMillis();
-
-    if (!machine::available())
-        return;
-
-    juce::PropertiesFile settings(machine::file(), machine::options());
-
-    if (cached().key.isEmpty())
-    {
-        settings.removeValue("licenceKey");
-        settings.removeValue("licenceExpiresAt");
-        settings.removeValue("licenceCheckedAt");
+    if (!machine::available()) return false;
+    const auto now=juce::Time::currentTimeMillis();
+    juce::PropertiesFile settings(machine::file(),machine::options());
+    highestSeen()=juce::jmax(highestSeen(),now,settings.getValue("licenceClockSeen").getLargeIntValue());
+    const auto candidate=qualified(r.certificate,highestSeen());
+    if (r.certificate.isNotEmpty() && candidate.certificate.isEmpty()) return false;
+    settings.removeValue("licenceKey");
+    settings.removeValue("licenceExpiresAt");
+    settings.removeValue("licenceCheckedAt");
+    if (candidate.certificate.isEmpty()) settings.removeValue("licenceCertificate");
+    else {
+        settings.setValue("licenceCertificate",candidate.certificate);
+        settings.setValue("licenceClockSeen",juce::String(highestSeen()));
     }
-    else
-    {
-        settings.setValue("licenceKey", r.key);
-        settings.setValue("licenceExpiresAt", juce::String(r.expiresAt));
-        settings.setValue("licenceCheckedAt", juce::String(r.checkedAt));
-    }
-
-    settings.saveIfNeeded();
+    if (!settings.saveIfNeeded()) return false;
+    cached()=candidate;
+    loadedAt()=now;
+    return true;
 }
 
 bool isActive()
@@ -219,14 +232,112 @@ bool isActive()
    #endif
 
     const auto r = read();
-    return r.key.isNotEmpty() && r.expiresAt > juce::Time::currentTimeMillis();
+    return r.certificate.isNotEmpty();
 }
 }
 
 bool KronosAudioProcessor::isLicensed() { return kronos::licence::isActive(); }
-KronosAudioProcessor::LicenceRecord KronosAudioProcessor::getLicence() { return kronos::licence::read(); }
-void KronosAudioProcessor::saveLicence(const LicenceRecord& record) { kronos::licence::write(record); }
-void KronosAudioProcessor::removeLicence() { kronos::licence::write({}); }
+KronosAudioProcessor::LicenceRecord KronosAudioProcessor::getLicence()
+{
+   #if JUCE_UNIT_TESTS
+    if (kronos::machine::testFile()!=juce::File() && kronos::licence::overrideForTests().value_or(false))
+        return { {}, juce::Time::currentTimeMillis()+juce::int64(60)*24*60*60*1000 };
+   #endif
+    return kronos::licence::read();
+}
+bool KronosAudioProcessor::saveLicence(const LicenceRecord& record) { return kronos::licence::write(record); }
+bool KronosAudioProcessor::removeLicence() { return kronos::licence::write({}); }
+
+namespace kronos::updates
+{
+juce::CriticalSection& updateLock() { static juce::CriticalSection mutex; return mutex; }
+juce::File updateFile() { const auto file=machine::file(); return file.getSiblingFile(file.getFileNameWithoutExtension()+"-updates.xml"); }
+struct UpdateLock
+{
+    const juce::ScopedLock processGuard { updateLock() };
+    juce::InterProcessLock lock { "Kronos-Update-"+juce::String::toHexString(updateFile().getFullPathName().hashCode64()) };
+    bool entered = lock.enter(50);
+    ~UpdateLock() { if (entered) lock.exit(); }
+};
+bool& triedInProcess() { static bool tried = false; return tried; }
+}
+
+bool KronosAudioProcessor::updatesEnabled()
+{
+    if (!kronos::machine::available()) return false;
+    kronos::updates::UpdateLock guard;
+    if (!guard.entered) return false;
+    return juce::PropertiesFile(kronos::updates::updateFile(),kronos::machine::options()).getBoolValue("updatesEnabled",true);
+}
+
+void KronosAudioProcessor::setUpdatesEnabled(bool enabled)
+{
+    if (!kronos::machine::available()) return;
+    kronos::updates::UpdateLock guard;
+    if (!guard.entered) return;
+    juce::PropertiesFile settings(kronos::updates::updateFile(),kronos::machine::options());
+    settings.setValue("updatesEnabled",enabled);
+    if (!enabled) settings.removeValue("signedUpdateAnswer");
+    settings.saveIfNeeded();
+}
+
+bool KronosAudioProcessor::claimUpdateCheck()
+{
+    using namespace kronos::updates;
+    if (!kronos::machine::available() || !isLicensed() || versionParts(currentVersion()).size()!=4) return false;
+    // Embedded tests and snapshot sessions must not initiate a real production update request.
+    if (isEnvEnabled("KRONOS_TEST_MODE") || isEnvEnabled("KRONOS_RUN_TESTS") || gEmbeddedTestsRunning.load()) return false;
+    UpdateLock guard;
+    if (!guard.entered) return false;
+    juce::PropertiesFile settings(kronos::updates::updateFile(),kronos::machine::options());
+    if (triedInProcess() || !settings.getBoolValue("updatesEnabled",true)) return false;
+    const auto now=juce::Time::currentTimeMillis(), last=settings.getValue("updateLastAttempt").getLargeIntValue();
+    if (!due(last,now)) return false;
+    settings.setValue("updateLastAttempt",juce::String(now));
+    settings.removeValue("signedUpdateAnswer");
+    if (!settings.saveIfNeeded()) return false;
+    triedInProcess()=true;
+    return true;
+}
+
+void KronosAudioProcessor::rememberUpdateAnswer(const juce::String& envelope)
+{
+    using namespace kronos::updates;
+    if (!kronos::machine::available() || !isLicensed()) return;
+    const auto answer=verify(envelope,platform(),juce::Time::currentTimeMillis()/1000);
+    UpdateLock guard;
+    if (!guard.entered) return;
+    juce::PropertiesFile settings(kronos::updates::updateFile(),kronos::machine::options());
+    if (!settings.getBoolValue("updatesEnabled",true)) return;
+    if (answer.valid && newer(answer.version,currentVersion())) settings.setValue("signedUpdateAnswer",envelope);
+    else settings.removeValue("signedUpdateAnswer");
+    settings.saveIfNeeded();
+}
+
+KronosAudioProcessor::UpdateNotice KronosAudioProcessor::updateNotice()
+{
+    using namespace kronos::updates;
+    if (!kronos::machine::available() || !isLicensed()) return {};
+    UpdateLock guard;
+    if (!guard.entered) return {};
+    juce::PropertiesFile settings(kronos::updates::updateFile(),kronos::machine::options());
+    if (!settings.getBoolValue("updatesEnabled",true)) return {};
+    const auto answer=verify(settings.getValue("signedUpdateAnswer"),platform(),juce::Time::currentTimeMillis()/1000);
+    if (!answer.valid || !newer(answer.version,currentVersion()) || answer.version==settings.getValue("skippedUpdateVersion")) return {};
+    if (settings.getValue("dismissedUpdateAttempt")==settings.getValue("updateLastAttempt")) return {};
+    return {answer.version,answer.notes};
+}
+
+void KronosAudioProcessor::dismissUpdate(const juce::String& version,bool skip)
+{
+    if (!kronos::machine::available()) return;
+    kronos::updates::UpdateLock guard;
+    if (!guard.entered) return;
+    juce::PropertiesFile settings(kronos::updates::updateFile(),kronos::machine::options());
+    if (skip) settings.setValue("skippedUpdateVersion",version);
+    else settings.setValue("dismissedUpdateAttempt",settings.getValue("updateLastAttempt"));
+    settings.saveIfNeeded();
+}
 
 #if JUCE_UNIT_TESTS
 void KronosAudioProcessor::setLicensedForTests(std::optional<bool> licensed)
@@ -234,6 +345,7 @@ void KronosAudioProcessor::setLicensedForTests(std::optional<bool> licensed)
     const juce::ScopedLock sl(kronos::licence::lock());
     kronos::licence::overrideForTests() = licensed;
     kronos::licence::loadedAt() = 0;
+    kronos::licence::highestSeen() = 0;
 }
 #endif
 
@@ -1862,39 +1974,84 @@ public:
             KronosAudioProcessor::setLicensedForTests(true);
         }
 
-        emitEmbeddedTestLog("[TEST] The licence lives in the machine settings file, and only a sane record unlocks");
-        beginTest("The licence lives in the machine settings file, and only a sane record unlocks");
+        beginTest("Ed25519 certificates and update notices bind the product, machine, expiry and channel");
         {
-            constexpr juce::int64 day = juce::int64(24) * 60 * 60 * 1000;
+            auto* keyContext = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, nullptr);
+            EVP_PKEY* generated = nullptr;
+            const bool made = keyContext != nullptr && EVP_PKEY_keygen_init(keyContext) == 1
+                              && EVP_PKEY_keygen(keyContext, &generated) == 1;
+            EVP_PKEY_CTX_free(keyContext);
+            expect(made, "Generate a fictional verification key locally.");
+            if (made)
+            {
+                std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> testKey(generated, EVP_PKEY_free);
+                unsigned char keyBytes[32] {};
+                size_t keySize = sizeof keyBytes;
+                expect(EVP_PKEY_get_raw_public_key(testKey.get(), keyBytes, &keySize) == 1);
+                const auto testPublic = juce::String::toHexString(keyBytes, static_cast<int>(keySize), 0);
+                const auto wrap = [&](const juce::var& value)
+                {
+                    const auto text = juce::JSON::toString(value, true);
+                    unsigned char signature[64] {};
+                    size_t size = sizeof signature;
+                    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+                    if (!ctx || EVP_DigestSignInit(ctx.get(), nullptr, nullptr, nullptr, testKey.get()) != 1
+                        || EVP_DigestSign(ctx.get(), signature, &size, reinterpret_cast<const unsigned char*>(text.toRawUTF8()), text.getNumBytesAsUTF8()) != 1) return juce::String();
+                    auto* object = new juce::DynamicObject();
+                    object->setProperty("payload", juce::Base64::toBase64(text.toRawUTF8(), text.getNumBytesAsUTF8()));
+                    object->setProperty("signature", juce::Base64::toBase64(signature, size));
+                    return juce::JSON::toString(juce::var(object), true);
+                };
+                const auto machine = juce::String::repeatedString("a", 64);
+                const juce::int64 now = 1797600000;
+                juce::var certificate(new juce::DynamicObject());
+                auto* object = certificate.getDynamicObject();
+                object->setProperty("schema", 2); object->setProperty("major", 2);
+                object->setProperty("product", "kronos"); object->setProperty("machine", machine);
+                object->setProperty("key_id", kronos::signedLicence::keyId);
+                object->setProperty("entitlement", juce::Uuid().toDashedString()); object->setProperty("activation", juce::Uuid().toDashedString());
+                object->setProperty("issued", now-1); object->setProperty("expires", now+100);
+                const auto envelope = wrap(certificate);
+                expect(kronos::signedLicence::verifyCertificate(envelope, machine, now, testPublic).valid);
+                expect(!kronos::signedLicence::verifyCertificate(envelope, machine, now).valid, "Production does not trust fictional test keys.");
+                expect(!kronos::signedLicence::verifyCertificate(envelope, juce::String::repeatedString("b",64), now, testPublic).valid);
+                expect(!kronos::signedLicence::verifyCertificate(envelope, machine, now+100, testPublic).valid);
+                object->setProperty("product", "quiver");
+                expect(!kronos::signedLicence::verifyCertificate(wrap(certificate), machine, now, testPublic).valid);
+                object->setProperty("product", "kronos"); object->setProperty("major", 1);
+                expect(!kronos::signedLicence::verifyCertificate(wrap(certificate), machine, now, testPublic).valid);
+                juce::var update(new juce::DynamicObject()); auto* u=update.getDynamicObject();
+                u->setProperty("schema",1); u->setProperty("kind","update"); u->setProperty("product","kronos");
+                u->setProperty("platform","macos"); u->setProperty("channel","beta"); u->setProperty("version","2.1.0-beta.10");
+                u->setProperty("notes","New beta."); u->setProperty("key_id",kronos::signedLicence::keyId); u->setProperty("issued",now);
+                const auto answer=wrap(update);
+                expect(kronos::updates::verify(answer,"macos",now,testPublic).valid);
+                expect(!kronos::updates::verify(answer,"windows",now,testPublic).valid);
+                expect(!kronos::updates::verify(answer,"macos",now+8*86400,testPublic).valid);
+                expect(!kronos::signedLicence::verifyCertificate(answer,machine,now,testPublic).valid);
+                expect(kronos::updates::newer("2.1.0-beta.10","2.1.0-beta.2"));
+                expect(!kronos::updates::newer("2.1.0-beta.2","2.1.0-beta.10"));
+                expect(kronos::updates::due(0,now));
+                expect(!kronos::updates::due(now-1,now));
+                expect(kronos::updates::due(now-86400000,now));
+                expect(kronos::updates::due(now+1,now));
+            }
+        }
+
+        emitEmbeddedTestLog("[TEST] Unsigned and malformed licence records cannot unlock Kronos");
+        beginTest("Unsigned and malformed licence records cannot unlock Kronos");
+        {
             const auto settingsFile = juce::File::createTempFile("kronos-licence.xml");
             KronosAudioProcessor::setMachineSettingsFileForTests(settingsFile);
-            KronosAudioProcessor::setLicensedForTests(std::nullopt); // use the stored record
-            const auto now = juce::Time::currentTimeMillis();
-            const auto key = juce::String("KRONOS-") + juce::String::repeatedString("a", 32);
-
+            KronosAudioProcessor::setLicensedForTests(std::nullopt);
             expect(!KronosAudioProcessor::isLicensed(), "With no record, Kronos is locked.");
-
-            KronosAudioProcessor::saveLicence({ key, now + 10 * day, now });
-            expect(KronosAudioProcessor::isLicensed(), "A saved licence unlocks.");
-            expect(settingsFile.loadFileAsString().contains("licenceKey"), "It is written to the settings file.");
-
-            KronosAudioProcessor::setLicensedForTests(std::nullopt); // forces a fresh read
-            expect(KronosAudioProcessor::isLicensed(), "It is read back from the file.");
-
-            KronosAudioProcessor::saveLicence({ key, now - 1000, now - 2 * day });
-            expect(!KronosAudioProcessor::isLicensed(), "A licence past its end date locks.");
-
-            KronosAudioProcessor::saveLicence({ key, now + 500 * day, now });
-            expect(!KronosAudioProcessor::isLicensed(), "An end date far beyond the last check is not believed.");
-
-            KronosAudioProcessor::saveLicence({ "QVR-" + juce::String::repeatedString("a", 32), now + day, now });
-            expect(!KronosAudioProcessor::isLicensed(), "A key for another product does not unlock Kronos.");
-
-            KronosAudioProcessor::saveLicence({ key, now + day, now });
+            expect(!KronosAudioProcessor::claimUpdateCheck(), "Unactivated or test copies cannot dispatch updates.");
+            KronosAudioProcessor::saveLicence({ "KRONOS-" + juce::String::repeatedString("a", 32), juce::Time::currentTimeMillis() + 100000 });
+            expect(!KronosAudioProcessor::isLicensed(), "A raw key and fabricated expiry cannot unlock Kronos.");
+            KronosAudioProcessor::setLicensedForTests(std::nullopt);
+            expect(!KronosAudioProcessor::isLicensed(), "An unsigned record remains locked after reload.");
             KronosAudioProcessor::removeLicence();
-            expect(!KronosAudioProcessor::isLicensed(), "Removing the licence locks again.");
-            expect(!settingsFile.loadFileAsString().contains("licenceKey"), "Removing clears the file.");
-
+            expect(!settingsFile.loadFileAsString().contains("licenceKey"), "No raw key remains in settings.");
             KronosAudioProcessor::setMachineSettingsFileForTests({});
             settingsFile.deleteFile();
             KronosAudioProcessor::setLicensedForTests(true);
@@ -3235,14 +3392,13 @@ private:
             licenceFile.deleteFile();
             KronosAudioProcessor::setMachineSettingsFileForTests(licenceFile);
             KronosAudioProcessor::setLicensedForTests(std::nullopt);
-            const auto now = juce::Time::currentTimeMillis();
-            KronosAudioProcessor::saveLicence({ "KRONOS-" + juce::String::repeatedString("a", 32),
-                                                now + juce::int64(60) * 24 * 60 * 60 * 1000, now });
+            KronosAudioProcessor::setLicensedForTests(true);
             editor->refreshNow();
             editor->openSheet(Sheet::activation, false);
             capture("licence");
 
             KronosAudioProcessor::removeLicence();
+            KronosAudioProcessor::setLicensedForTests(std::nullopt);
             editor->refreshNow();
             editor->openSheet(Sheet::activation, false);
             capture("activate");
@@ -3250,6 +3406,18 @@ private:
             KronosAudioProcessor::setMachineSettingsFileForTests({});
             KronosAudioProcessor::setLicensedForTests(true);
             editor->refreshNow();
+            std::unique_ptr<juce::AudioProcessorEditor> updateBase(processor.createEditor());
+            auto* updateEditor=dynamic_cast<KronosAudioProcessorEditor*>(updateBase.get());
+            if (updateEditor!=nullptr) {
+                auto* original=editor;
+                editor=updateEditor;
+                editor->setMotionEnabled(false);
+                editor->showUpdatePreviewForTests(false);
+                capture("update-mark");
+                editor->showUpdatePreviewForTests(true);
+                capture("update-sheet");
+                editor=original;
+            }
         }
 
        #if KRONOS_BETA_DIAGNOSTICS

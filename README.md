@@ -192,3 +192,9 @@ V1 design by Aznadel
 - Review the documentation in the Kronos Manual
 
 I appreciate all contributions that help make Kronos better!
+
+### Private beta activation and updates
+
+Kronos requires a current major-two beta licence before it counts time. Activate with the key from the Jack.Lion Audio Plugins Library on up to two computers. A signed, machine-bound licence lets an activated copy run offline until its expiry; the raw key is not saved. A computer slot is managed in the Library. The optional update check uses only the product, full beta version, platform and channel, verifies the signed response and opens the Library only when requested. No background installer is downloaded.
+
+Signed activation depends on static OpenSSL 3.5.9. For an isolated Mac build use `scripts/build-universal-crypto.sh build/licensing-deps/openssl-universal`; see `docs/release-macos.md`. Windows x64 Release builds use `scripts/Build-WindowsCrypto.ps1` and `KRONOS_OPENSSL_ROOT`; see `docs/release-windows.md`.

@@ -93,17 +93,23 @@ public:
     // The licence, shared by every instance on this computer (Source: PluginProcessor.cpp)
     struct LicenceRecord
     {
-        juce::String key;
-        juce::int64 expiresAt = 0;  // ms since 1970: the licence's end
-        juce::int64 checkedAt = 0;  // ms since 1970: the last time the server confirmed it
+        juce::String certificate; // signed envelope; never retain the raw activation key
+        juce::int64 expiresAt = 0;  // derived from the verified certificate (ms since 1970)
     };
 
     static bool isLicensed();
     // Starts an instance that was waiting for a licence (the timer also does this each second)
     void applyLicence();
     static LicenceRecord getLicence();
-    static void saveLicence(const LicenceRecord& record);
-    static void removeLicence();
+    static bool saveLicence(const LicenceRecord& record);
+    static bool removeLicence();
+    struct UpdateNotice { juce::String version, notes; };
+    static bool updatesEnabled();
+    static void setUpdatesEnabled(bool enabled);
+    static bool claimUpdateCheck();
+    static UpdateNotice updateNotice();
+    static void rememberUpdateAnswer(const juce::String& envelope);
+    static void dismissUpdate(const juce::String& version, bool skip);
    #if JUCE_UNIT_TESTS
     static void setLicensedForTests(std::optional<bool> licensed);
    #endif

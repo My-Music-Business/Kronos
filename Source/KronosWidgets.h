@@ -59,7 +59,7 @@ private:
 class KronosButton : public juce::Button
 {
 public:
-    enum class Style { primary, secondary, emphasised, icon, segment, play, menuItem, link };
+    enum class Style { primary, secondary, emphasised, updateMark, icon, segment, play, menuItem, link };
 
     KronosButton(const juce::String& accessibleName, Style style);
 

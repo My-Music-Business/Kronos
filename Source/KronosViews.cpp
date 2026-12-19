@@ -68,6 +68,8 @@ HeaderBar::HeaderBar()
 
     themeButton.setIcon(KronosArt::sunIcon(), 16.0f, 16.0f, 1.2f);
     menuButton.setIcon(KronosArt::menuIcon(), 16.0f, 16.0f, 1.3f);
+    addChildComponent(updateButton);
+    updateButton.setButtonText("UPDATE");
     addAndMakeVisible(themeButton);
     addAndMakeVisible(menuButton);
 
@@ -106,6 +108,14 @@ void HeaderBar::setTracking(bool isTracking, bool animate, bool playStartGlitch)
         glitch.jumpTo(0.0f);
         glitch.animateTo(1.0f, 340);
     }
+}
+
+void HeaderBar::setUpdateAvailable(bool available)
+{
+    if (updateButton.isVisible() == available) return;
+    updateButton.setVisible(available);
+    resized();
+    repaint();
 }
 
 void HeaderBar::setLocked(bool isLocked)
@@ -151,7 +161,9 @@ void HeaderBar::resized()
 
     const auto ruleX = wordmarkArea.getRight() + 12.0f;
 
-    ruleArea = { ruleX, 17.0f, juce::jmax(0.0f, chipArea.getX() - 12.0f - ruleX), 2.0f };
+    updateButton.setBounds(juce::roundToInt(chipArea.getX()) - 100, 2, 90, 32);
+    const auto ruleRight=updateButton.isVisible()?static_cast<float>(updateButton.getX())-12.0f:chipArea.getX()-12.0f;
+    ruleArea = { ruleX, 17.0f, juce::jmax(0.0f, ruleRight - ruleX), 2.0f };
 }
 
 void HeaderBar::drawWordmark(juce::Graphics& g)
@@ -771,6 +783,8 @@ MenuPanel::MenuPanel()
     activationItem.setButtonText("Activate official copy");
     activationItem.setIcon(KronosArt::licenceIcon(), 14.0f, 14.0f, 1.2f);
     addAndMakeVisible(activationItem);
+    addAndMakeVisible(updatesItem);
+    setUpdatesEnabled(true);
     addAndMakeVisible(aboutItem);
 
    #if KRONOS_BETA_DIAGNOSTICS
@@ -784,6 +798,12 @@ void MenuPanel::setAutoMode(bool isAuto)
 {
     manualButton.setActive(! isAuto);
     autoButton.setActive(isAuto);
+}
+
+void MenuPanel::setUpdatesEnabled(bool enabled)
+{
+    updatesItem.setButtonText(enabled ? juce::String::fromUTF8("Check for updates  ✓") : "Check for updates");
+    updatesItem.setTitle(enabled ? "Check for updates, on" : "Check for updates, off");
 }
 
 void MenuPanel::resized()
@@ -804,6 +824,7 @@ void MenuPanel::resized()
     restoreItem.setBounds(area.removeFromTop(34));
     area.removeFromTop(9);
     activationItem.setBounds(area.removeFromTop(34));
+    updatesItem.setBounds(area.removeFromTop(34));
     aboutItem.setBounds(area.removeFromTop(34));
    #if KRONOS_BETA_DIAGNOSTICS
     reportItem.setBounds(area.removeFromTop(34));

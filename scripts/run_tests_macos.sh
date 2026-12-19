@@ -8,6 +8,7 @@ CONFIGURATION="Debug"
 SKIP_BUILD=0
 APP_BINARY=""
 BUILD_LOG_FILE="${BUILD_LOG_FILE:-/tmp/kronos_test_build.log}"
+KRONOS_OPENSSL_ROOT="${KRONOS_OPENSSL_ROOT:-${ROOT_DIR}/build/licensing-deps/openssl-universal}"
 TEST_TIMEOUT_SECONDS="${KRONOS_TEST_TIMEOUT_SECONDS:-600}"
 
 if [[ $# -gt 0 && "${1}" != --* ]]; then
@@ -40,6 +41,8 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     -target "${TARGET_NAME}" \
     -configuration "${CONFIGURATION}" \
     GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 ${KRONOS_EXTRA_DEFINES:-}" \
+    OTHER_CPLUSPLUSFLAGS="\$(inherited) -I\"${KRONOS_OPENSSL_ROOT}/include\"" \
+    OTHER_LDFLAGS="\$(inherited) \"${KRONOS_OPENSSL_ROOT}/lib/libcrypto.a\"" \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGN_IDENTITY=- \
     CODE_SIGNING_REQUIRED=NO \

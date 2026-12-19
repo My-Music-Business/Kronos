@@ -8,6 +8,8 @@
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "KronosSignedLicence.h"
+#include "KronosUpdateAnswer.h"
 #include <JuceHeader.h>
 #include "AboutComponent.h"
 #include "BackupComponent.h"
@@ -20,15 +22,14 @@ namespace
 {
 constexpr int baseWidth = 600, baseHeight = 450;
 constexpr int ambientFrameRate = 30, restingFrameRate = 1;
-constexpr auto kronosVerifyUrl = "https://t00wywm2tl.execute-api.us-east-1.amazonaws.com/v1/native/kronos/verify";
 constexpr auto libraryUrl = "https://plugins.jacklionaudio.com";
-constexpr juce::int64 dayMs = juce::int64(24) * 60 * 60 * 1000;
-std::atomic<bool> licenceCheckRunning { false };
+std::atomic<bool> activationInProgress { false };
 
 struct KronosVerification
 {
     enum class Outcome { verified, rejected, unavailable };
     Outcome outcome = Outcome::unavailable;
+    juce::String certificate;
     juce::int64 expiresAt = 0;
     juce::String message;
 };
@@ -43,42 +44,55 @@ bool looksLikeKronosKey(const juce::String& code)
 KronosVerification verifyKronosKey(const juce::String& code)
 {
     using Outcome = KronosVerification::Outcome;
+    const auto machine = kronos::signedLicence::machineID();
+    if (machine.isEmpty()) return { Outcome::unavailable, {}, 0, "This computer could not be identified." };
     juce::var body(new juce::DynamicObject());
     body.getDynamicObject()->setProperty("key", code);
-    int status = 0;
-    const auto options = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inPostData)
-                             .withHttpRequestCmd("POST")
-                             .withExtraHeaders("Content-Type: application/json")
-                             .withConnectionTimeoutMs(6000)
-                             .withNumRedirectsToFollow(0)
-                             .withStatusCode(&status);
-    auto response = juce::URL(kronosVerifyUrl).withPOSTData(juce::JSON::toString(body, true)).createInputStream(options);
-
-    if (status == 403)
-        return { Outcome::rejected, 0, "That key was not accepted. Check it in your Library at plugins.jacklionaudio.com." };
-    if (!response || status != 200)
-        return { Outcome::unavailable, 0, "Kronos could not reach the licence server. Check your connection and try again." };
-
-    juce::MemoryOutputStream content;
-    const auto length = content.writeFromInputStream(*response, 1025);
-    const auto payload = juce::JSON::parse(content.toString());
-    auto* data = payload.getDynamicObject();
-    const auto unexpected = KronosVerification { Outcome::unavailable, 0, "The licence server gave an answer Kronos did not expect. Try again later." };
-
-    if (length <= 0 || length > 1024 || data == nullptr
-        || data->getProperty("product").toString() != "kronos"
-        || data->getProperty("status").toString() != "verified")
-        return unexpected;
-
-    const auto expiry = data->getProperty("expiresAt");
-    const auto now = juce::Time::currentTimeMillis();
-    const auto expiresAt = expiry.isInt64() || expiry.isInt() ? static_cast<juce::int64>(expiry) : juce::int64(0);
-
-    if (expiresAt <= now || expiresAt > now + 400 * dayMs)
-        return unexpected;
-
-    return { Outcome::verified, expiresAt, {} };
+    body.getDynamicObject()->setProperty("request", kronos::signedLicence::activationRequest(machine));
+    const auto reply=kronos::transport::post(kronos::transport::Operation::activate,body);
+    if (reply.complete && reply.status==403) return { Outcome::rejected, {}, 0, "That key was not accepted. Check your Library." };
+    if (reply.complete && reply.status==409) return { Outcome::rejected, {}, 0, "Check your computer slots in the Library and try again." };
+    if (!reply.complete || reply.status!=200) return { Outcome::unavailable, {}, 0, "Kronos could not reach the licence server. Try again." };
+    const auto envelope=reply.body;
+    const auto verdict=kronos::signedLicence::verifyCertificate(envelope,machine,juce::Time::currentTimeMillis()/1000);
+    if (!verdict.valid) return { Outcome::unavailable, {}, 0, "Kronos could not verify the server's signed licence." };
+    return { Outcome::verified, envelope, verdict.expiresAt, {} };
 }
+
+class UpdateSheet final : public KronosSheet
+{
+public:
+    explicit UpdateSheet(KronosAudioProcessor::UpdateNotice info) : notice(std::move(info))
+    {
+        for (auto* control : { &download, &skip, &dismiss }) addAndMakeVisible(control);
+        download.setButtonText("Download"); skip.setButtonText("Skip this version"); dismiss.setButtonText("Dismiss");
+        download.onActivated = [this] { juce::URL("https://plugins.jacklionaudio.com/library/downloads").launchInDefaultBrowser(); cancelOrClose(); };
+        skip.onActivated = [this] { KronosAudioProcessor::dismissUpdate(notice.version,true); if (onClose) onClose(); };
+        dismiss.onActivated = [this] { cancelOrClose(); };
+    }
+    juce::String getKicker() const override { return "JACK.LION AUDIO / KRONOS"; }
+    juce::String getSheetTitle() const override { return "Update available"; }
+    int getPreferredHeight() const override { return 154; }
+    void focusDefaultControl() override { download.grabKeyboardFocus(); }
+    void cancelOrClose() override { KronosAudioProcessor::dismissUpdate(notice.version,false); if (onClose) onClose(); }
+    void resized() override
+    {
+        download.setBounds(0,104,110,36); skip.setBounds(120,104,130,36); dismiss.setBounds(getWidth()-104,104,104,36);
+    }
+    void paint(juce::Graphics& g) override
+    {
+        using KLF=KronosLookAndFeel;
+        g.setColour(findColour(KLF::textColourId));
+        g.setFont(KLF::font(KLF::Face::monoRegular,16.0f));
+        g.drawText(notice.version,0,0,getWidth(),24,juce::Justification::centredLeft,false);
+        drawParagraph(g,notice.notes,KLF::font(KLF::Face::sansRegular,15.0f),findColour(KLF::mutedColourId),{0.0f,37.0f,static_cast<float>(getWidth()),57.0f});
+    }
+private:
+    KronosAudioProcessor::UpdateNotice notice;
+    KronosButton download { "Download the update from the Library", KronosButton::Style::primary };
+    KronosButton skip { "Skip this version", KronosButton::Style::secondary };
+    KronosButton dismiss { "Dismiss", KronosButton::Style::secondary };
+};
 
 // Activate Kronos, or see and remove the licence on this computer. Kronos counts nothing until a
 // key is accepted, so this sheet has no "later": closing it leaves Kronos locked.
@@ -103,8 +117,10 @@ public:
         getKey.onActivated = [] { juce::URL(libraryUrl).launchInDefaultBrowser(); };
         remove.onActivated = [this]
         {
-            KronosAudioProcessor::removeLicence();
-            message.setText("Removed. Enter a key to use Kronos on this computer again.", juce::dontSendNotification);
+            if (!KronosAudioProcessor::removeLicence()) {
+                message.setText("Could not remove the saved licence. Try again.",juce::dontSendNotification); return;
+            }
+            message.setText("Removed locally. Manage your computer slots in the Library.", juce::dontSendNotification);
             showState();
             if (onLicenceChanged)
                 onLicenceChanged();
@@ -215,6 +231,9 @@ private:
             return;
         }
 
+        if (activationInProgress.exchange(true)) {
+            message.setText("An activation is already running in another Kronos window.",juce::dontSendNotification); return;
+        }
         busy = true;
         key.setEnabled(false);
         activate.setEnabled(false);
@@ -223,17 +242,21 @@ private:
 
         if (!juce::Thread::launch([safe, code]
         {
-            const auto result = verifyKronosKey(code);
-            juce::MessageManager::callAsync([safe, code, result]
+            auto result = verifyKronosKey(code);
+            juce::MessageManager::callAsync([safe, result]() mutable
             {
-                if (result.outcome == KronosVerification::Outcome::verified)
-                    KronosAudioProcessor::saveLicence({ code, result.expiresAt, juce::Time::currentTimeMillis() });
-
-                if (safe != nullptr)
-                    safe->finishActivation(result);
+                if (result.outcome == KronosVerification::Outcome::verified
+                    && !KronosAudioProcessor::saveLicence({result.certificate,result.expiresAt})) {
+                    result.outcome=KronosVerification::Outcome::unavailable;
+                    result.message="Could not save the signed licence. Activate again on this computer.";
+                }
+                activationInProgress=false;
+                if (safe != nullptr) safe->finishActivation(result);
             });
-        }))
-            finishActivation({ KronosVerification::Outcome::unavailable, 0, "Kronos could not start the check. Try again." });
+        })) {
+            activationInProgress=false;
+            finishActivation({ KronosVerification::Outcome::unavailable, {}, 0, "Kronos could not start the check. Try again." });
+        }
     }
 
     void finishActivation(const KronosVerification& result)
@@ -328,6 +351,12 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     menu.restoreItem.onActivated = [this] { openSheet(Sheet::restore); };
     menu.aboutItem.onActivated = [this] { openSheet(Sheet::about); };
     menu.activationItem.onActivated = [this] { openSheet(Sheet::activation); };
+    menu.updatesItem.onActivated = [this] {
+        KronosAudioProcessor::setUpdatesEnabled(!KronosAudioProcessor::updatesEnabled());
+        refreshUpdateMark();
+        checkForUpdate();
+    };
+    header.updateButton.onActivated = [this] { openSheet(Sheet::update); };
    #if KRONOS_BETA_DIAGNOSTICS
     menu.reportItem.onActivated = [this] { openSheet(Sheet::report); };
    #endif
@@ -343,6 +372,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     sheetHost.onClosed = [this]
     {
         refreshNow();
+        refreshUpdateMark();
 
         // A mouse user keeps their host's keyboard focus, so Space stays with the transport
         if (menuOpenedByKeyboard)
@@ -402,8 +432,7 @@ KronosAudioProcessorEditor::KronosAudioProcessorEditor (KronosAudioProcessor& p)
     }
     else
     {
-        recheckLicenceIfDue();
-    }
+        }
 
     lastTickTime = juce::Time::getMillisecondCounterHiRes();
     updateFrameRate();
@@ -446,11 +475,13 @@ void KronosAudioProcessorEditor::resized()
 void KronosAudioProcessorEditor::visibilityChanged()
 {
     updateFrameRate();
+    if (isShowing()) { refreshUpdateMark(); checkForUpdate(); }
 }
 
 void KronosAudioProcessorEditor::parentHierarchyChanged()
 {
     updateFrameRate();
+    if (isShowing()) { refreshUpdateMark(); checkForUpdate(); }
 }
 
 bool KronosAudioProcessorEditor::shouldAnimate() const
@@ -527,36 +558,40 @@ void KronosAudioProcessorEditor::licenceChanged()
     KRONOS_BETA_NOTE(audioProcessor, KronosAudioProcessor::isLicensed() ? "licence activated" : "licence removed");
     audioProcessor.applyLicence();
     refreshNow();
+    refreshUpdateMark();
+    checkForUpdate();
 }
 
-// At most once a day, when the window opens: a withdrawn key locks Kronos; no answer changes nothing
-void KronosAudioProcessorEditor::recheckLicenceIfDue()
+#if JUCE_UNIT_TESTS
+void KronosAudioProcessorEditor::showUpdatePreviewForTests(bool openSheet)
 {
-    const auto record = KronosAudioProcessor::getLicence();
+    if (!openSheet) sheetHost.close();
+    header.setUpdateAvailable(true);
+    if (openSheet) sheetHost.open(std::make_unique<UpdateSheet>(KronosAudioProcessor::UpdateNotice { "2.1.0-beta.2", "Improved activation and stability for private beta testers." }),false);
+}
+#endif
 
-    if (record.key.isEmpty() || juce::Time::currentTimeMillis() - record.checkedAt < dayMs
-        || licenceCheckRunning.exchange(true))
-        return;
+void KronosAudioProcessorEditor::refreshUpdateMark()
+{
+    menu.setUpdatesEnabled(KronosAudioProcessor::updatesEnabled());
+    header.setUpdateAvailable(KronosAudioProcessor::updateNotice().version.isNotEmpty());
+}
 
-    auto safe = juce::Component::SafePointer<KronosAudioProcessorEditor>(this);
-
-    if (!juce::Thread::launch([safe, record]
-    {
-        const auto result = verifyKronosKey(record.key);
-        juce::MessageManager::callAsync([safe, record, result]
-        {
-            if (result.outcome == KronosVerification::Outcome::verified)
-                KronosAudioProcessor::saveLicence({ record.key, result.expiresAt, juce::Time::currentTimeMillis() });
-            else if (result.outcome == KronosVerification::Outcome::rejected)
-                KronosAudioProcessor::removeLicence();
-
-            licenceCheckRunning = false;
-
-            if (safe != nullptr)
-                safe->licenceChanged();
+void KronosAudioProcessorEditor::checkForUpdate()
+{
+    if (!isShowing() || audioProcessor.isNonRealtime() || !KronosAudioProcessor::claimUpdateCheck()) return;
+    refreshUpdateMark();
+    auto safe=juce::Component::SafePointer<KronosAudioProcessorEditor>(this);
+    juce::Thread::launch([safe] {
+        const auto answer=kronos::updates::fetch(kronos::updates::currentVersion(),kronos::updates::platform());
+        juce::MessageManager::callAsync([safe,answer] {
+            KronosAudioProcessor::rememberUpdateAnswer(answer.envelope);
+            if (safe!=nullptr) {
+                KRONOS_BETA_NOTE(safe->audioProcessor,answer.valid ? "update check completed" : "update check unavailable");
+                safe->refreshUpdateMark();
+            }
         });
-    }))
-        licenceCheckRunning = false;
+    });
 }
 
 void KronosAudioProcessorEditor::refreshNow()
@@ -590,6 +625,8 @@ juce::Button& KronosAudioProcessorEditor::getControl(Control control)
         case Control::backupItem:  return menu.backupItem;
         case Control::restoreItem: return menu.restoreItem;
         case Control::aboutItem:   return menu.aboutItem;
+        case Control::updateItem:  return menu.updatesItem;
+        case Control::updateMark:  return header.updateButton;
        #if KRONOS_BETA_DIAGNOSTICS
         case Control::reportItem:  return menu.reportItem;
        #endif
@@ -628,6 +665,12 @@ void KronosAudioProcessorEditor::openSheet(Sheet sheet, bool animate)
         case Sheet::backup:  sheetHost.open(std::make_unique<BackupComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::restore: sheetHost.open(std::make_unique<RestoreComponent>(audioProcessor), animate && motionEnabled); break;
         case Sheet::about:   sheetHost.open(std::make_unique<AboutComponent>(), animate && motionEnabled); break;
+        case Sheet::update:
+        {
+            const auto notice=KronosAudioProcessor::updateNotice();
+            if (notice.version.isNotEmpty()) sheetHost.open(std::make_unique<UpdateSheet>(notice), animate && motionEnabled);
+            break;
+        }
         case Sheet::activation:
             sheetHost.open(std::make_unique<ActivationSheet>([safe = juce::Component::SafePointer<KronosAudioProcessorEditor>(this)]
             {
@@ -640,7 +683,7 @@ void KronosAudioProcessorEditor::openSheet(Sheet sheet, bool animate)
        #endif
     }
 
-    KRONOS_BETA_NOTE(audioProcessor, juce::String("sheet opened: ") + (sheet == Sheet::backup ? "backup" : sheet == Sheet::restore ? "restore" : sheet == Sheet::about ? "about" : "report"));
+    KRONOS_BETA_NOTE(audioProcessor, juce::String("sheet opened: ") + (sheet == Sheet::backup ? "backup" : sheet == Sheet::restore ? "restore" : sheet == Sheet::about ? "about" : sheet == Sheet::update ? "update" : sheet == Sheet::activation ? "activation" : "report"));
 }
 
 void KronosAudioProcessorEditor::applyTheme(bool isDark)

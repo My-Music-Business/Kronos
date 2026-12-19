@@ -68,7 +68,7 @@ The installer can also install for your user account only. In that case the same
 ## Remove Kronos from a Mac
 Quit your DAW, then delete `Kronos.vst3` and `Kronos.component` from the folders above. Delete the User Guide folder and the app if you installed them.
 
-Your time logs stay inside your projects, and your backups stay in their folder, so removing the plugin loses no time. If you are finished with Kronos on this Mac, open Licence in the Kronos menu and remove the key before you delete the plugin.
+Your time logs stay inside your projects, and your backups stay in their folder, so removing the plugin loses no time. If you are finished with Kronos on this Mac, open Licence in the Kronos menu and remove the local licence, then free the computer slot in your Library before you delete the plugin.
 
 <!-- page -->
 
@@ -95,20 +95,20 @@ The standalone app is Kronos in a window of its own, with no DAW around it. It i
 Inside a DAW, each project carries its own log. The app has no project, so treat its clock as a place to try things. Manual is the mode to use there.
 
 ## Remove Kronos from Windows
-Open Settings, then Apps, then Installed apps. Find Kronos and choose Uninstall. Your projects keep their time logs and your backups stay in their folder. Remove the key first with Licence in the Kronos menu if you are finished with Kronos on this computer.
+Open Settings, then Apps, then Installed apps. Find Kronos and choose Uninstall. Your projects keep their time logs and your backups stay in their folder. Remove the local licence with Licence in the Kronos menu and free the computer slot in your Library if you are finished with Kronos on this computer.
 
 <!-- page -->
 
 # Activate Kronos
-Kronos 2.1.0 needs a licence key before it counts time. You activate once on each computer, and every project and every format on that computer is covered.
+Kronos 2.1.0 needs a licence key before it counts time. You can activate up to two computers with the same key. Every project and format on an activated computer is covered.
 
 <!-- figure:activation -->
 
 ## Enter your key
-1. Open Kronos. While no key is saved on this computer, the chip at the top reads LOCKED and the Activate Kronos sheet opens by itself.
+1. Open Kronos. While no valid signed licence is saved on this computer, the chip at the top reads LOCKED and the Activate Kronos sheet opens by itself.
 2. Press Get a key to open https://plugins.jacklionaudio.com/ in your browser. Sign in, open your Library and copy your Kronos key.
 3. Paste the key into the field. The Activate button lights up once the field has text in it. Press it, or press Return.
-4. Kronos checks the key online. When the sheet reads Kronos is activated, press Done.
+4. Kronos checks the key online and verifies the signed licence returned for this computer. When the sheet reads Kronos is activated, press Done. The raw key is not stored by the plugin.
 
 01 / Licence key. Kronos keys start with `KRONOS-` and are 39 characters long. 02 / Get a key opens the Plugins site. 03 / Activate sends the key to be checked. 04 / Status. The line under the field tells you what the check found.
 
@@ -125,19 +125,32 @@ Until Kronos is activated, nothing is counted, and pressing Start opens the Acti
 ## The Licence item in the menu
 Open the menu at the top right and choose Licence. Until you activate, the same item reads Activate Kronos.
 
-01 / The date your licence runs until. 02 / Remove from this computer deletes the saved key, and Kronos locks until a key is entered again. 03 / Done closes the sheet.
+01 / The date your licence runs until. 02 / Remove from this computer deletes the local signed licence, and Kronos locks until a key is entered again. Manage the server computer slot from your Library. 03 / Done closes the sheet.
 
-## The daily check
-Kronos checks your key again when its window opens, at most once a day, so that an extension or a change to your access reaches the plugin. It takes a moment and needs nothing from you. If the licence service answers that the key is no longer valid, Kronos locks and asks for a key. If the check can't get through, nothing changes.
+## Refresh your licence
+If Jack.Lion extends your access, enter the existing key again while connected. Activation refreshes the signed expiry and preserves the same computer slot. Your raw key is only used for the online activation and is not retained in the settings file. If upgrading from an earlier unsigned beta, copy your key from the Library and activate again.
 
 ## Working offline
 The first activation needs the internet. After that, Kronos keeps working without a connection until your licence's end date. If you travel with a laptop or keep your studio computer offline, check the end date in the Licence sheet before you leave.
 
 ## When access ends
-If the beta ends or a key is withdrawn, the chip reads LOCKED and Kronos stops counting until it has a valid key. Your saved time is never deleted. Every project still opens and shows its full log.
+At the signed expiry, the chip reads LOCKED and Kronos stops counting until it has a valid signed licence. A licence withdrawn on the server cannot be activated or refreshed. An already issued offline licence remains usable until its signed expiry. Your saved time is never deleted. Every project still opens and shows its full log.
 
 ## A second computer
-Install Kronos on the other computer and activate it there with the key from your Library. Your time travels inside your projects, so a project opened on the second computer shows the same log. When you stop using a computer, open Licence there and remove the key. Removing a key changes nothing in your projects.
+Install Kronos on the other computer and activate it there with the key from your Library. Your time travels inside your projects, so a project opened on the second computer shows the same log. When you stop using a computer, remove the local licence and use Licences & computers in your Library to free its slot. Two slots can be occupied at a time. Removing a licence changes nothing in your projects.
+
+<!-- page -->
+
+# Check for updates
+When an activated copy of Kronos opens its window, it checks for a newer beta at most once a day on that computer. There is no check while a host renders offline. If the copy is unactivated, expired or unable to reach the service, no update notice appears.
+
+## The Update mark
+If there is a newer signed beta release, a small UPDATE mark appears in the header. Click it to see the version and a short release note. Download opens your Library, where you can sign in and choose your Mac or Windows installer. Kronos never downloads or installs an update automatically.
+
+**Skip this version** hides the mark until a newer version is available. **Dismiss** hides it until the next daily check. To turn the checks off, open the menu and toggle Check for updates. It is on by default.
+
+## What the check sends
+Kronos sends only the product name, installed beta version, operating-system platform and beta channel. The response is signed. The check sends no licence key, account, computer identifier or project path. In a beta build, the log records whether the check succeeded or was unavailable, without recording the destination address.
 
 <!-- page -->
 
@@ -447,11 +460,12 @@ Show log displays exactly what would be attached. Export log saves the log as a 
 <!-- page -->
 
 # What leaves your computer
-Kronos is a local tool. Your hours stay in your projects, on your drives. Two things can travel over the internet, and both are listed here in full.
+Kronos is a local tool. Your hours stay in your projects, on your drives. Three things can travel over the internet.
 
 <!-- cols:118 -->
 | What | When and where |
-| Licence check | When you press Activate, and at most once a day when the Kronos window opens. Kronos sends your key to the Jack.Lion Audio licence service over an encrypted connection and receives your status and end date. |
+| Activation | When you press Activate, Kronos sends the key and a product-scoped computer identifier over HTTPS to the licence service. It stores the signed licence returned for that computer, not the key. |
+| Update check | On window open, at most once a day on an activated copy. Sends the product, beta version, platform and channel. Turn it off in the menu. |
 | Beta report | Only when you press Send report and approve it in your browser. It goes to Jack.Lion Audio and contains what the previous page lists. |
 
 Kronos sends nothing else. Your project names, session dates, totals and audio never leave your computer through Kronos. The links in About Kronos open your web browser when you click them.
@@ -461,13 +475,13 @@ Kronos sends nothing else. Your project names, session dates, totals and audio n
 | What | Where |
 | Time log, mode, theme and sort order | Inside each DAW project |
 | Backups | `~/Library/Application Support/KronosTimeTracker/Backups` on macOS, `%APPDATA%\KronosTimeTracker\Backups` on Windows |
-| Licence key and end date, and the theme for new instances | `settings.xml` in `~/Library/Application Support/Jack.Lion/Kronos` on macOS, `%APPDATA%\Jack.Lion\Kronos` on Windows. Licence in the menu removes the key. |
+| Signed licence and the theme for new instances | `settings.xml` in `~/Library/Application Support/Jack.Lion/Kronos` on macOS, `%APPDATA%\Jack.Lion\Kronos` on Windows. Licence in the menu removes the local signed licence. Update preferences are stored alongside it in `settings-updates.xml`. |
 | Beta log, in beta builds | `~/Library/Logs/Jack.Lion/Kronos` on macOS, `%APPDATA%\Jack.Lion\Kronos\Logs` on Windows |
 
 In Auto mode, Kronos asks the operating system how long ago the last mouse or keyboard input happened. It gets a number of seconds and nothing more.
 
 ## What the beta log holds
-A beta build keeps a short diagnostic log. It records the build, plugin format, host and operating system, and what happened in Kronos: opening and closing, starts, pauses, mode changes, backups, restores and reports. It never holds audio, project or backup names, file paths, your user or computer name, your dates or totals, or the words you type. The log starts a new file at 1 MB and keeps one older file, and you can delete it at any time.
+A beta build keeps a short diagnostic log. It records the build, plugin format, host and operating system, and what happened in Kronos: opening and closing, starts, pauses, mode changes, backups, restores and reports. It never holds audio, project or backup names, file paths, your user or computer name, licence keys or certificates, your dates or totals, or the words you type. The log starts a new file at 1 MB and keeps one older file, and you can delete it at any time.
 
 <!-- page -->
 
@@ -502,7 +516,7 @@ The line under the key field on the Activate Kronos sheet tells you what happene
 | That key was not accepted | The licence service does not know this key as a current Kronos licence. Check in your Library that it is the Kronos key and that your access has not ended. |
 | Kronos could not reach the licence server | Activation needs the internet the first time. Check your connection and try again. A firewall may show the request as coming from your DAW, because Kronos runs inside it. |
 | The licence server gave an answer Kronos did not expect | Wait a few minutes and try again. If it keeps happening, write to support. |
-| Kronos was working and now reads LOCKED | Your licence has reached its end date, the key was removed from this computer, or the daily check found the key withdrawn. Check your Library, then enter the key again. |
+| Kronos was working and now reads LOCKED | The signed licence has reached its end date, was removed from this computer, or is invalid for this machine. Check your Library, then enter the key again. |
 | Kronos is missing from your Library | Beta testers accept their invitation first, using the link in the invitation email. Kronos then appears in the Library with its key. |
 | An offline studio computer | Connect it once to activate. After that Kronos runs offline until the end date shown in Licence. |
 
@@ -560,7 +574,7 @@ Very little. With the window closed Kronos does a small amount of work once a se
 | Sun or moon button | Switch theme |
 | Menu, MODE row | MANUAL or AUTO |
 | Menu, Back up and Restore | Save the log to a `.kronos` file, or replace the log from one |
-| Menu, Licence | See the end date, or remove the key from this computer |
+| Menu, Licence | See the signed end date, or remove the local licence |
 | RECENT and LONGEST | Sort the session list |
 | Lower right corner | Resize the window |
 | Tab, then Space or Return | Move to a control and press it |

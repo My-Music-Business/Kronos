@@ -95,14 +95,14 @@
       <ProgramDatabaseFile>$(IntDir)\Kronos.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
       <LargeAddressAware>true</LargeAddressAware>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Bscmake>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <OutputFile>$(IntDir)\Kronos.bsc</OutputFile>
     </Bscmake>
     <Lib>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -144,14 +144,14 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <LargeAddressAware>true</LargeAddressAware>
       <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Bscmake>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <OutputFile>$(IntDir)\Kronos.bsc</OutputFile>
     </Bscmake>
     <Lib>
-      <AdditionalDependencies>Kronos.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Kronos.lib;$(KRONOS_OPENSSL_ROOT)\lib\libcrypto.lib;Crypt32.lib;Ws2_32.lib;Advapi32.lib;User32.lib;Bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
     <PostBuildEvent>
       <Command>if /I &quot;$(ProjectName)&quot;==&quot;Kronos_StandalonePlugin&quot; powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(SolutionDir)..\..\scripts\release\windows-release.ps1&quot; -SolutionDir &quot;$(SolutionDir)..\..&quot; -Configuration &quot;$(Configuration)&quot; -Platform &quot;$(Platform)&quot; -TriggeredByPostBuild</Command>

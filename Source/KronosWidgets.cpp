@@ -338,6 +338,15 @@ void KronosButton::paintButton(juce::Graphics& g, bool, bool)
             g.drawText(getButtonText(), bounds, juce::Justification::centred, false);
             break;
 
+        case Style::updateMark:
+            g.setColour(raised.interpolatedWith(accent, 0.08f * hoverAmount));
+            g.fillRect(bounds);
+            g.setColour(accent);
+            g.drawRect(bounds, 1.0f);
+            g.setFont(KLF::font(KLF::Face::monoRegular, 11.0f, 0.08f));
+            g.drawText(getButtonText(), bounds, juce::Justification::centred, false);
+            break;
+
         case Style::icon:
             g.setColour(active ? raised : text.withAlpha(0.06f * hoverAmount));
             g.fillRect(bounds);
