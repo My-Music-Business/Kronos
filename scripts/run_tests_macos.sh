@@ -39,7 +39,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     -project "${PROJECT_PATH}" \
     -target "${TARGET_NAME}" \
     -configuration "${CONFIGURATION}" \
-    GCC_PREPROCESSOR_DEFINITIONS='$(inherited) JUCE_UNIT_TESTS=1' \
+    GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 ${KRONOS_EXTRA_DEFINES:-}" \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGN_IDENTITY=- \
     CODE_SIGNING_REQUIRED=NO \

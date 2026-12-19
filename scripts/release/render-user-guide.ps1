@@ -41,6 +41,10 @@ if ($guidePdf) {
     if ((Get-FileHash -LiteralPath $pdfTarget -Algorithm SHA256).Hash.ToLowerInvariant() -cne $guidePdfSha) {
         throw "Staged guide PDF checksum mismatch."
     }
+    # The reviewed PDF is the guide; the old Markdown manual is not shipped beside it.
+    Remove-Item -LiteralPath $markdownTarget -Force
+    Write-Host "Staged the reviewed user guide PDF."
+    return
 }
 
 $pandoc = Get-Command pandoc -ErrorAction SilentlyContinue

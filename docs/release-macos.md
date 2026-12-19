@@ -120,6 +120,20 @@ Useful environment overrides for Xcode build runs:
 
 ## Notes specific to this repo
 
+- `macos-release.sh` builds from a copy of the Xcode project whose plugin copy step writes into
+  `Builds/MacOSX/build/plugin-copy`, so a release build never replaces the plugins installed on the Mac
+  that builds it. The copy is removed when the script ends.
+- `KRONOS_EXTRA_DEFINES` adds compiler definitions to the release build and to the test gate. The 2.1.0
+  beta testers' build is cut with:
+
+  ```bash
+  KRONOS_EXTRA_DEFINES='KRONOS_BETA_DIAGNOSTICS=1 KRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1 KRONOS_BETA_FEEDBACK_API_HOST=t00wywm2tl.execute-api.us-east-1.amazonaws.com' \
+    ./scripts/release/macos-cut-release.sh 2.1.0-beta.1
+  ```
+- The installer's User Guide choice installs the reviewed PDF in `output/pdf` (built by
+  `tools/build-kronos-guide.py`, checked against its `.sha256`) and the font licences. The old Markdown
+  manual is no longer shipped.
+
 - Kronos builds with JUCE 8.0.15 from 2.1.0. The exporters read the modules from `../juce-8.0.15/modules`, a JUCE
   checkout next to the repository; `scripts/regenerate-projects.sh` regenerates the Xcode and Visual Studio projects
   with that JUCE's Projucer.

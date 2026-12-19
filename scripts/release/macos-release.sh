@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 PROJECT_PATH="${PROJECT_PATH:-${REPO_ROOT}/Builds/MacOSX/Kronos.xcodeproj}"
-SCHEME="${SCHEME:-Kronos - All}"
+TARGET="${TARGET:-Kronos - All}"
 CONFIGURATION="${CONFIGURATION:-Release}"
 VERSION="${VERSION:-}"
 PRODUCT_NAME="${PRODUCT_NAME:-Kronos}"
@@ -17,7 +17,8 @@ NOTARIZE="${NOTARIZE:-1}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-kronos-plugin}"
 SKIP_XCODEBUILD="${SKIP_XCODEBUILD:-0}"
 INCLUDE_SETUP_APP="${INCLUDE_SETUP_APP:-0}"
-USER_GUIDE_SOURCE="${USER_GUIDE_SOURCE:-${REPO_ROOT}/Kronos_Manual/Kronos Manual/Kronos Manual.md}"
+# Extra compiler definitions, for example the beta testers' build (docs/beta-feedback.md)
+KRONOS_EXTRA_DEFINES="${KRONOS_EXTRA_DEFINES:-}"
 VST3_INSTALL_LOCATION="${VST3_INSTALL_LOCATION:-Library/Audio/Plug-Ins/VST3}"
 AU_INSTALL_LOCATION="${AU_INSTALL_LOCATION:-Library/Audio/Plug-Ins/Components}"
 GUIDE_INSTALL_LOCATION="${GUIDE_INSTALL_LOCATION:-Library/Application Support/${PRODUCT_NAME}/User Guide}"
@@ -65,12 +66,27 @@ mkdir -p "${OUTPUT_ROOT}" "${COMPONENT_PKG_DIR}" "${GUIDE_PAYLOAD_DIR}"
 pushd "${REPO_ROOT}" >/dev/null
 
 if [[ "${SKIP_XCODEBUILD}" != "1" ]]; then
+  # The Xcode plugin targets copy what they build into ~/Library/Audio/Plug-Ins. A release build must not
+  # replace the plugins installed on this Mac, so it builds from a copy of the project whose copy step
+  # writes inside the build folder. The copy sits beside the original, so every relative path still holds.
+  RELEASE_PROJECT="$(dirname "${PROJECT_PATH}")/${PRODUCT_NAME}-release.xcodeproj"
+  rm -rf "${RELEASE_PROJECT}"
+  ditto "${PROJECT_PATH}" "${RELEASE_PROJECT}"
+  trap 'rm -rf "${RELEASE_PROJECT}"' EXIT
+  perl -0pi -e 's#\$\{HOME\}/Library/Audio/Plug-Ins/#\$\{PROJECT_DIR\}/build/plugin-copy/#g; s#\$\(HOME\)/Library/Audio/Plug-Ins/#\$(PROJECT_DIR)/build/plugin-copy/#g' \
+    "${RELEASE_PROJECT}/project.pbxproj"
+  if grep -q "Library/Audio/Plug-Ins" "${RELEASE_PROJECT}/project.pbxproj"; then
+    echo "ERROR: The release project still copies into Library/Audio/Plug-Ins." >&2
+    exit 1
+  fi
+
   xcodebuild \
-    -project "${PROJECT_PATH}" \
-    -scheme "${SCHEME}" \
+    -project "${RELEASE_PROJECT}" \
+    -target "${TARGET}" \
     -configuration "${CONFIGURATION}" \
-    GCC_PREPROCESSOR_DEFINITIONS='$(inherited) JUCE_UNIT_TESTS=1' \
-    -destination 'generic/platform=macOS' \
+    -jobs "${KRONOS_BUILD_JOBS:-6}" \
+    ONLY_ACTIVE_ARCH=NO \
+    GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) JUCE_UNIT_TESTS=1 ${KRONOS_EXTRA_DEFINES}" \
     clean build
 fi
 
@@ -105,8 +121,7 @@ sign_bundle() {
 sign_bundle "${VST3_SOURCE}"
 sign_bundle "${AU_SOURCE}"
 
-"${SCRIPT_DIR}/render-user-guide.sh" "${USER_GUIDE_SOURCE}" "${GUIDE_PAYLOAD_DIR}"
-
+# The reviewed PDF is the guide; the old Markdown manual is not shipped beside it.
 guide_pdf="${REPO_ROOT}/output/pdf/Kronos User Guide.pdf"
 guide_checksum="${REPO_ROOT}/output/pdf/Kronos User Guide.sha256"
 if [[ ! -f "${guide_pdf}" || ! -f "${guide_checksum}" ]]; then
@@ -174,8 +189,8 @@ if [[ "${INCLUDE_SETUP_APP}" == "1" ]]; then
 <head><meta charset="utf-8"><title>Finish Kronos setup</title></head>
 <body>
 <h1>Finish Kronos setup</h1>
-<p>Open Kronos from Applications. In the Kronos menu, choose <strong>Activate official copy</strong> and enter the key from your Jack.Lion Library.</p>
-<p>Choose <strong>Not now</strong> to start tracking time and enter your key later.</p>
+<p>Open Kronos from Applications and enter the licence key from your Library at plugins.jacklionaudio.com.</p>
+<p>Kronos counts no time until it is activated. One activation covers every project on this Mac.</p>
 </body>
 </html>
 HTML
@@ -183,7 +198,7 @@ HTML
   setup_line='<line choice="choice.app"/>'
   setup_conclusion='<conclusion file="Activation.html"/>'
   setup_choice="$(cat <<EOF
-  <choice id="choice.app" visible="true" selected="true" enabled="true" title="Kronos app" description="Install the standalone app for optional activation setup">
+  <choice id="choice.app" visible="true" selected="true" enabled="true" title="Kronos app" description="Install the standalone app, which can also activate Kronos">
     <pkg-ref id="${PKG_IDENTIFIER}.app"/>
   </choice>
   <pkg-ref id="${PKG_IDENTIFIER}.app" version="${VERSION}">$(basename "${setup_component}")</pkg-ref>
@@ -211,7 +226,7 @@ cat > "${DIST_XML}" <<EOF
   <choice id="choice.au" visible="true" selected="true" enabled="true" title="${PRODUCT_NAME} AU" description="Install Audio Unit plugin format">
     <pkg-ref id="${PKG_IDENTIFIER}.au"/>
   </choice>
-  <choice id="choice.guide" visible="true" selected="true" enabled="true" title="${PRODUCT_NAME} User Guide" description="Install local user guide files (HTML/Markdown)">
+  <choice id="choice.guide" visible="true" selected="true" enabled="true" title="${PRODUCT_NAME} User Guide" description="Install the Kronos User Guide (PDF)">
     <pkg-ref id="${PKG_IDENTIFIER}.guide"/>
   </choice>
   ${setup_choice}

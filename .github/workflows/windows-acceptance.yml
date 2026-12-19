@@ -63,7 +63,7 @@ jobs:
           if (-not $msbuild) { throw 'Visual Studio 2022 MSBuild not found' }
           $env:PATH = (Split-Path -Parent $msbuild) + ';' + $env:PATH
           [xml]$reviewed = Get-Content -LiteralPath $projectFile -Raw
-          $version = $reviewed.JUCERPROJECT.version
+          $version = "$($reviewed.JUCERPROJECT.version)-beta.1"   # the beta testers' build
           "KRONOS_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # The beta testers' build: report sheet and log (docs/beta-feedback.md)
           $env:CL = '/DKRONOS_BETA_DIAGNOSTICS=1 /DKRONOS_BETA_FEEDBACK_BUILD=kronos-beta-feedback-pilot-1 /DKRONOS_BETA_FEEDBACK_API_HOST=t00wywm2tl.execute-api.us-east-1.amazonaws.com'

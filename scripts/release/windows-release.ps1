@@ -251,7 +251,7 @@ Source: "${escapedStagingRoot}\vst3\*"; DestDir: "{code:GetVst3InstallDir}"; Fla
 Source: "${escapedStagingRoot}\guide\*"; DestDir: "{code:GetStandaloneInstallDir}\User Guide"; Flags: recursesubdirs createallsubdirs ignoreversion; Components: guide
 
 [Run]
-Filename: "{code:GetStandaloneInstallDir}\${escapedProductName}.exe"; Parameters: "--activate"; Description: "Open Kronos to enter a licence key"; Flags: postinstall skipifsilent unchecked runasoriginaluser nowait; Components: standalone
+Filename: "{code:GetStandaloneInstallDir}\${escapedProductName}.exe"; Parameters: "--activate"; Description: "Open Kronos to enter your licence key"; Flags: postinstall skipifsilent runasoriginaluser nowait; Components: standalone
 
 [Code]
 var
