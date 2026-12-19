@@ -74,6 +74,7 @@ Builds/VisualStudio2022/**
 !Builds/VisualStudio2022/Kronos_VST3.vcxproj
 !Builds/VisualStudio2022/Kronos_SharedCode.vcxproj
 !Builds/VisualStudio2022/Kronos_VST3ManifestHelper.vcxproj
+!Builds/VisualStudio2022/KronosJuce.props
 Builds/*/build/
 Builds/DerivedData/
 Builds/VisualStudio2022/resources.rc

@@ -105,3 +105,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_tests_windows.ps
 - 2026-03-01: Added `windows-cut-release.ps1` one-command Windows release wrapper.
 - 2026-03-05: Added mandatory Windows release test gate and fail-on-test-failure behavior.
 - 2026-03-05: Added rendered/bundled user guide assets from `Kronos_Manual/Kronos Manual/Kronos Manual.md`.
+
+## Activation setup preview
+
+When the Standalone component is selected, Inno Setup offers an optional
+**Open Kronos to enter a licence key** checkbox at the end of interactive
+installation. It launches Kronos as the original desktop user with
+`--activate`. Silent installs skip the launch. Selecting **Not now** leaves
+local tracking available, and **Activate official copy** remains in the menu.
+This preview does not submit keys to a production server.

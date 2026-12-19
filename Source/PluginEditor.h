@@ -31,7 +31,7 @@ public:
     void visibilityChanged() override;
     void parentHierarchyChanged() override;
 
-    enum class Sheet { backup, restore, about
+    enum class Sheet { backup, restore, about, activation
                       #if KRONOS_BETA_DIAGNOSTICS
                        , report   // beta testers' builds only
                       #endif

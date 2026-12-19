@@ -4,7 +4,9 @@ param(
     [string]$SourceMarkdown,
     [Parameter(Mandatory = $true)]
     [string]$OutputDir,
-    [string]$ProductName = "Kronos"
+    [string]$ProductName = "Kronos",
+    [string]$GuidePdf = $env:KRONOS_USER_GUIDE_PDF,
+    [string]$GuidePdfSha = $env:KRONOS_USER_GUIDE_PDF_SHA256
 )
 
 Set-StrictMode -Version Latest
@@ -12,6 +14,16 @@ $ErrorActionPreference = "Stop"
 
 if (-not (Test-Path $SourceMarkdown)) {
     throw "User guide source not found: $SourceMarkdown"
+}
+
+if ($guidePdf -or $guidePdfSha) {
+    if (-not $guidePdf -or $guidePdfSha -cnotmatch '^[a-f0-9]{64}$' -or
+        -not (Test-Path -LiteralPath $guidePdf -PathType Leaf)) {
+        throw "Provide the reviewed guide PDF and its lowercase SHA-256 together."
+    }
+    if ((Get-FileHash -LiteralPath $guidePdf -Algorithm SHA256).Hash.ToLowerInvariant() -cne $guidePdfSha) {
+        throw "Reviewed guide PDF checksum mismatch."
+    }
 }
 
 $sourceDirectory = Split-Path -Parent ((Resolve-Path $SourceMarkdown).Path)
@@ -23,6 +35,13 @@ $htmlTarget = Join-Path $OutputDir ("{0} User Guide.html" -f $ProductName)
 $textTarget = Join-Path $OutputDir ("{0} User Guide.txt" -f $ProductName)
 
 Copy-Item -Path $SourceMarkdown -Destination $markdownTarget -Force
+if ($guidePdf) {
+    $pdfTarget = Join-Path $OutputDir ("{0} User Guide.pdf" -f $ProductName)
+    Copy-Item -LiteralPath $guidePdf -Destination $pdfTarget -Force
+    if ((Get-FileHash -LiteralPath $pdfTarget -Algorithm SHA256).Hash.ToLowerInvariant() -cne $guidePdfSha) {
+        throw "Staged guide PDF checksum mismatch."
+    }
+}
 
 $pandoc = Get-Command pandoc -ErrorAction SilentlyContinue
 if ($null -ne $pandoc) {

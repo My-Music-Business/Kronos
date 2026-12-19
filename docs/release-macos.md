@@ -133,3 +133,15 @@ Useful environment overrides for Xcode build runs:
 - 2026-03-04: Added mandatory embedded test gate for release packaging (`run_tests_macos.sh Release`).
 - 2026-03-05: Switched packaged user guide source to `Kronos_Manual/Kronos Manual/Kronos Manual.md` and included screenshot assets.
 
+
+## Activation setup preview
+
+The optional `INCLUDE_SETUP_APP=1` release setting includes a standalone app in
+Applications. The installer completion page explains how to open **Activate
+official copy** from its menu. Activation runs in the signed-in user's app.
+The installer itself does not read or retain a key.
+
+For local review, launch the isolated standalone executable with `--activate`
+to open that same sheet at startup. **Not now** returns to time tracking. The
+preview field accepts text locally and clears it on submission. A production
+Kronos entitlement service is still required to verify a real key.
