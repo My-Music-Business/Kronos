@@ -192,6 +192,8 @@ if [[ "${INCLUDE_SETUP_APP}" == "1" ]]; then
     exit 1
   fi
 
+  mkdir -p "${setup_source}/Contents/Resources"
+  cp "${KRONOS_OPENSSL_ROOT}/share/openssl/LICENSE.txt" "${setup_source}/Contents/Resources/OpenSSL-LICENSE.txt"
   sign_bundle "${setup_source}"
   pkgbuild --component "${setup_source}" \
     --identifier "${PKG_IDENTIFIER}.app" \
